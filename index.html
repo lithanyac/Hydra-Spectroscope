@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Hydro Spectroscope</title>
+  <title>Hydra Spectroscope</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
@@ -11,10 +11,14 @@
     <header class="hud-bar" aria-label="Game status">
       <div class="brand">
         <span class="brand-dot" aria-hidden="true"></span>
-        <h1 class="brand-title">Hydro Spectroscope</h1>
+        <h1 class="brand-title">Hydra Spectroscope</h1>
       </div>
 
       <div class="hud-metrics">
+        <div class="metric">
+          <span class="metric-label">Level</span>
+          <span class="metric-value" id="hud-level">01</span>
+        </div>
         <div class="metric">
           <span class="metric-label">Score</span>
           <span class="metric-value" id="hud-score">0</span>
@@ -31,12 +35,143 @@
     </header>
 
     <main class="stage-container" id="stage-container">
-      <canvas id="game-canvas" aria-label="Hydro Spectroscope 2D game canvas">
+      <canvas id="game-canvas" aria-label="Hydra Spectroscope 2D game canvas">
         Your browser does not support the HTML5 2D canvas element.
       </canvas>
-      <div class="canvas-overlay" id="canvas-overlay">
+
+      <!-- Title Screen Overlay -->
+      <section class="screen-overlay is-active" id="screen-title" aria-label="Title screen">
+        <div class="title-card">
+          <div class="title-badge">
+            <span class="badge-pulse" aria-hidden="true"></span>
+            <span>Optical Array Online</span>
+          </div>
+          <h2 class="hero-title">
+            <span>Hydra</span>
+            <span class="hero-title-accent">Spectroscope</span>
+          </h2>
+          <p class="hero-subtitle">
+            Analyze submerged light signatures, align spectral bands, and chart the deep.
+          </p>
+
+          <div class="menu-actions" role="group" aria-label="Main menu">
+            <button type="button" class="menu-btn menu-btn-start" id="btn-start">
+              Start
+            </button>
+            <button type="button" class="menu-btn" id="btn-instructions">
+              Instructions
+            </button>
+            <button type="button" class="menu-btn" id="btn-levels">
+              Level Selection
+            </button>
+          </div>
+
+          <p class="selected-meta" id="title-selected-level">
+            Selected: Level 01 — Shallow Reef (380–520 nm)
+          </p>
+        </div>
+      </section>
+
+      <!-- Instructions Overlay -->
+      <section class="screen-overlay" id="screen-instructions" aria-label="Instructions" hidden>
+        <div class="panel-card">
+          <div class="panel-header">
+            <h2 class="panel-title">Instructions</h2>
+            <button type="button" class="icon-close" id="btn-close-instructions" aria-label="Back to title screen">
+              &times;
+            </button>
+          </div>
+
+          <ul class="instruction-list">
+            <li>
+              <span class="step-index">01</span>
+              <div>
+                <strong>Scan the Spectrum</strong>
+                <p>Move your pointer or drag across the 2D canvas to shift the spectroscope reticle and wavelength readout.</p>
+              </div>
+            </li>
+            <li>
+              <span class="step-index">02</span>
+              <div>
+                <strong>Select a Depth Band</strong>
+                <p>Open Level Selection to switch between ocean zones, each tuned to a distinct spectral range and difficulty.</p>
+              </div>
+            </li>
+            <li>
+              <span class="step-index">03</span>
+              <div>
+                <strong>Calibrate &amp; Track</strong>
+                <p>Toggle the optical grid or reset the view from the control bar at any time. Press <code>Esc</code> to return to the menu.</p>
+              </div>
+            </li>
+          </ul>
+
+          <div class="panel-footer">
+            <button type="button" class="btn" id="btn-instructions-back">Back</button>
+            <button type="button" class="btn btn-primary" id="btn-instructions-start">Start Game</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Level Selection Overlay -->
+      <section class="screen-overlay" id="screen-levels" aria-label="Level selection" hidden>
+        <div class="panel-card panel-card-wide">
+          <div class="panel-header">
+            <h2 class="panel-title">Level Selection</h2>
+            <button type="button" class="icon-close" id="btn-close-levels" aria-label="Back to title screen">
+              &times;
+            </button>
+          </div>
+
+          <div class="level-grid" id="level-grid" role="radiogroup" aria-label="Choose a level">
+            <button type="button" class="level-card is-selected" data-level="1" role="radio" aria-checked="true">
+              <div class="level-top">
+                <span class="level-num">01</span>
+                <span class="level-tag">Easy</span>
+              </div>
+              <strong class="level-name">Shallow Reef</strong>
+              <span class="level-range">380–520 nm · 50 m</span>
+            </button>
+
+            <button type="button" class="level-card" data-level="2" role="radio" aria-checked="false">
+              <div class="level-top">
+                <span class="level-num">02</span>
+                <span class="level-tag">Medium</span>
+              </div>
+              <strong class="level-name">Thermocline</strong>
+              <span class="level-range">450–610 nm · 320 m</span>
+            </button>
+
+            <button type="button" class="level-card" data-level="3" role="radio" aria-checked="false">
+              <div class="level-top">
+                <span class="level-num">03</span>
+                <span class="level-tag">Hard</span>
+              </div>
+              <strong class="level-name">Abyssal Trench</strong>
+              <span class="level-range">520–680 nm · 2,400 m</span>
+            </button>
+
+            <button type="button" class="level-card" data-level="4" role="radio" aria-checked="false">
+              <div class="level-top">
+                <span class="level-num">04</span>
+                <span class="level-tag">Expert</span>
+              </div>
+              <strong class="level-name">Hadal Core</strong>
+              <span class="level-range">380–700 nm · 8,900 m</span>
+            </button>
+          </div>
+
+          <div class="panel-footer">
+            <button type="button" class="btn" id="btn-levels-back">Back</button>
+            <button type="button" class="btn btn-primary" id="btn-levels-start">Launch Level</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- In-Game Coordinate Hint -->
+      <div class="canvas-overlay" id="canvas-overlay" hidden>
         <p class="overlay-hint" id="overlay-hint">
-          Canvas ready — move pointer or tap to test coordinates
+          Level 01 active — move pointer or tap to scan spectrum
         </p>
       </div>
     </main>
@@ -44,6 +179,9 @@
     <footer class="control-bar" aria-label="Game controls">
       <span class="control-info" id="viewport-info">0 × 0 px (DPR 1)</span>
       <div class="control-actions">
+        <button type="button" class="btn" id="btn-menu" hidden>
+          Title Menu
+        </button>
         <button type="button" class="btn" id="btn-toggle-grid" aria-pressed="true">
           Grid: On
         </button>
