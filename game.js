@@ -1263,6 +1263,48 @@
     ctx.restore();
   }
 
+  function drawFinalLevelEnvironment() {
+    ctx.save();
+    // Grand resonant halo around the central confluence prism
+    const pulse = 0.5 + 0.5 * Math.sin(state.time * 2.5);
+    const aura = ctx.createRadialGradient(980, 360, 20, 980, 360, 175 + pulse * 24);
+    aura.addColorStop(0, "rgba(250, 204, 21, 0.16)");
+    aura.addColorStop(0.5, "rgba(56, 217, 245, 0.1)");
+    aura.addColorStop(1, "rgba(0, 0, 0, 0)");
+    ctx.fillStyle = aura;
+    ctx.beginPath();
+    ctx.arc(980, 360, 200, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Array beam links from auxiliary spectroscope units to the Master Prism
+    const sources = [
+      { x: 410, y: 190, color: "#2dd4bf" },
+      { x: 785, y: 360, color: "#facc15" },
+      { x: 410, y: 530, color: "#a78bfa" },
+    ];
+    ctx.setLineDash([6, 8]);
+    ctx.lineDashOffset = -state.time * 65;
+    for (let i = 0; i < sources.length; i += 1) {
+      const s = sources[i];
+      ctx.strokeStyle = s.color;
+      ctx.globalAlpha = 0.32;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(s.x, s.y);
+      ctx.lineTo(980, 360);
+      ctx.stroke();
+    }
+    ctx.setLineDash([]);
+    ctx.globalAlpha = 1;
+
+    // Final level header badge
+    ctx.fillStyle = "#facc15";
+    ctx.font = "700 10.5px ui-monospace, Consolas, monospace";
+    ctx.textAlign = "left";
+    ctx.fillText("LEVEL 5 // FINAL RESONANCE ARRAY", 40, 56);
+    ctx.restore();
+  }
+
   function drawComplexCanalMap() {
     ctx.save();
     // Interconnected bypass canals linking the multi-path junctions
@@ -1574,8 +1616,11 @@
     if (state.level.number >= 3) {
       drawComplexBraids();
     }
-    if (state.level.number === 4) {
+    if (state.level.number >= 4) {
       drawComplexCanalMap();
+    }
+    if (state.level.number === 5) {
+      drawFinalLevelEnvironment();
     }
     if (state.level.number >= 2) {
       drawObstacles();
