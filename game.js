@@ -134,7 +134,7 @@
 
   // Target elemental lock recipes per level (must match EXACTLY to unlock).
   const LEVEL_LOCKS = {
-    1: { required: ["intake", "north"], label: "Hydro + Ion" },
+    1: { required: ["intake", "north", "center"], label: "Hydro + Ion + Thermal (3 Basic Locks)" },
     2: { required: ["intake", "center"], label: "Hydro + Thermal" },
     3: { required: ["intake", "north", "south"], label: "Hydro + Ion + Plasma" },
     4: { required: ["intake", "north", "center", "south"], label: "Full Spectrum" },
@@ -519,13 +519,25 @@
     }
 
     // Intake & delta basin arches
-    ctx.fillStyle = "rgba(11, 44, 66, 0.65)";
-    ctx.strokeStyle = "rgba(110, 198, 224, 0.25)";
+    ctx.fillStyle = state.level.number === 1 ? "rgba(14, 62, 84, 0.58)" : "rgba(11, 44, 66, 0.65)";
+    ctx.strokeStyle = state.level.number === 1 ? "rgba(125, 224, 242, 0.34)" : "rgba(110, 198, 224, 0.25)";
     ctx.lineWidth = 2;
     ctx.beginPath();
     ctx.arc(60, 360, 44, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
+
+    // Gentle calm water ripple rings for Level 1 environment
+    if (state.level.number === 1) {
+      const ripple = (state.time * 18) % 34;
+      ctx.save();
+      ctx.strokeStyle = `rgba(125, 232, 248, ${0.32 * (1 - ripple / 34)})`;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(60, 360, 44 + ripple, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
 
     ctx.beginPath();
     ctx.arc(1225, 220, 26, 0, Math.PI * 2);
@@ -587,7 +599,8 @@
         ctx.strokeStyle = "#e0f7ff";
         ctx.lineWidth = Math.max(2, ch.width * 0.12);
         ctx.setLineDash([18, 26]);
-        ctx.lineDashOffset = -state.time * ch.speed * (0.85 + state.level.number * 0.12);
+        const calmFactor = state.level.number === 1 ? 0.62 : 0.85 + state.level.number * 0.12;
+        ctx.lineDashOffset = -state.time * ch.speed * calmFactor;
         traceChannelPath(ch);
         ctx.stroke();
         ctx.restore();
@@ -745,7 +758,11 @@
     ctx.font = "600 10px ui-monospace, Consolas, monospace";
     ctx.textAlign = "left";
     ctx.textBaseline = "middle";
-    ctx.fillText("CONFLUENT SPECTROSCOPE  //  380–700 nm", barX, barY - 14);
+    const specTitle =
+      state.level.number === 1
+        ? "LVL 1 SIMPLE ARRAY  //  380–700 nm"
+        : "CONFLUENT SPECTROSCOPE  //  380–700 nm";
+    ctx.fillText(specTitle, barX, barY - 14);
 
     // Continuous visible spectrum bar
     const specGrad = ctx.createLinearGradient(barX, 0, barX + barW, 0);
@@ -828,6 +845,58 @@
         barX + barW,
         barY - 14
       );
+    }
+
+    // Bottom-left compact Element Locks tray for quick level readability
+    const trayX = 40;
+    const trayY = 594;
+    const trayW = 308;
+    const trayH = 76;
+    ctx.fillStyle = "rgba(4, 15, 25, 0.85)";
+    ctx.strokeStyle = lockStatus.exactMatch
+      ? "rgba(45, 212, 191, 0.65)"
+      : "rgba(56, 217, 245, 0.32)";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.roundRect(trayX, trayY - 30, trayW, trayH + 30, 10);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.textAlign = "left";
+    ctx.fillStyle = "#8ab0bf";
+    ctx.font = "600 10px ui-monospace, Consolas, monospace";
+    ctx.fillText(
+      `LEVEL ${state.level.number} ELEMENT LOCKS (${lockStatus.matched.length}/${lockStatus.recipe.required.length})`,
+      trayX + 14,
+      trayY - 13
+    );
+
+    const cardGap = 10;
+    const count = lockStatus.recipe.required.length;
+    const cardW = (trayW - 28 - cardGap * (count - 1)) / count;
+    for (let i = 0; i < count; i += 1) {
+      const reqId = lockStatus.recipe.required[i];
+      const spec = ELEMENT_SPECTRA[reqId];
+      const matched = lockStatus.matched.includes(reqId);
+      const cx = trayX + 14 + i * (cardW + cardGap);
+      const cy = trayY + 2;
+
+      ctx.fillStyle = matched ? "rgba(13, 62, 74, 0.85)" : "rgba(15, 23, 42, 0.72)";
+      ctx.strokeStyle = matched ? spec.color : "rgba(148, 163, 184, 0.3)";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.roundRect(cx, cy, cardW, 56, 7);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.textAlign = "center";
+      ctx.fillStyle = matched ? spec.color : "#94a3b8";
+      ctx.font = "700 12px ui-monospace, Consolas, monospace";
+      ctx.fillText(spec.label, cx + cardW * 0.5, cy + 22);
+
+      ctx.fillStyle = matched ? "#e6f7fc" : "rgba(148, 163, 184, 0.65)";
+      ctx.font = "500 9.5px ui-monospace, Consolas, monospace";
+      ctx.fillText(matched ? "LOCKED" : `${spec.lines[0]}nm`, cx + cardW * 0.5, cy + 40);
     }
 
     // Active element light-colour legend pills
