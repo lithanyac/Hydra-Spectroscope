@@ -31,6 +31,7 @@
   const btnRetryLevel = document.getElementById("btn-retry-level");
   const btnMenu = document.getElementById("btn-menu");
   const btnRotatePrism = document.getElementById("btn-rotate-prism");
+  const btnSwitchBand = document.getElementById("btn-switch-band");
   const btnToggleGrid = document.getElementById("btn-toggle-grid");
   const btnReset = document.getElementById("btn-reset");
   const levelCards = Array.from(document.querySelectorAll(".level-card"));
@@ -138,6 +139,18 @@
 
   function isChannelFlowing(channel) {
     return channel.valves.every(isValveOpen);
+  }
+
+  // Phase 19: Multiple selectable absorption-line light bands
+  const LIGHT_BANDS = [
+    { key: "A", label: "BAND A // FULL", shift: 0 },
+    { key: "B", label: "BAND B // BLUE-SHIFT", shift: -18 },
+    { key: "C", label: "BAND C // RED-SHIFT", shift: 18 },
+  ];
+
+  function getShiftedLines(spec) {
+    const band = LIGHT_BANDS[state.bandIndex] || LIGHT_BANDS[0];
+    return spec.lines.map((nm) => Math.max(385, Math.min(695, nm + band.shift)));
   }
 
   // Target elemental lock recipes per level (must match EXACTLY to unlock).
@@ -386,6 +399,9 @@
     timeTotal: 60,
     timeLeft: 60,
     prismAngle: 0,
+    bandIndex: 0,
+    siltGateOpen: false,
+    northGateOpen: true,
     matchAwarded: false,
     matchFlash: 0,
     feedbackText: "",
@@ -538,6 +554,28 @@
         }
       }
 
+      // Phase 20: Interactive advanced flood gates on Levels 3 & 4
+      if (state.level.number >= 3) {
+        if (pos.x >= 405 && pos.x <= 445 && pos.y >= 460 && pos.y <= 540) {
+          state.siltGateOpen = !state.siltGateOpen;
+          showFeedback(
+            state.siltGateOpen ? "SILT GATE CLEARED" : "SILT GATE SEALED",
+            state.siltGateOpen ? "correct" : "incorrect"
+          );
+          playFeedbackTone(state.siltGateOpen ? "correct" : "incorrect");
+          return;
+        }
+        if (state.level.number === 4 && pos.x >= 405 && pos.x <= 445 && pos.y >= 150 && pos.y <= 230) {
+          state.northGateOpen = !state.northGateOpen;
+          showFeedback(
+            state.northGateOpen ? "NORTH GATE CLEARED" : "NORTH GATE SEALED",
+            state.northGateOpen ? "correct" : "incorrect"
+          );
+          playFeedbackTone(state.northGateOpen ? "correct" : "incorrect");
+          return;
+        }
+      }
+
       // Phase 11: Independent lane spectroscope clicking on Level 2
       if (state.level.number === 2) {
         const laneControls = [
@@ -587,9 +625,25 @@
       btnRotatePrism.addEventListener("click", rotatePrism);
     }
 
+    function switchBand() {
+      state.bandIndex = (state.bandIndex + 1) % LIGHT_BANDS.length;
+      const band = LIGHT_BANDS[state.bandIndex];
+      if (btnSwitchBand) {
+        btnSwitchBand.textContent = `Band: ${band.key}`;
+      }
+      overlayHint.textContent = `Switched to ${band.label} (${band.shift >= 0 ? "+" : ""}${band.shift} nm shift)`;
+      checkExactMatch();
+    }
+
+    if (btnSwitchBand) {
+      btnSwitchBand.addEventListener("click", switchBand);
+    }
+
     window.addEventListener("keydown", (e) => {
       if (state.screen === "playing" && (e.key === "r" || e.key === "R")) {
         rotatePrism();
+      } else if (state.screen === "playing" && (e.key === "b" || e.key === "B")) {
+        switchBand();
       }
     });
 
@@ -1015,12 +1069,13 @@
     ctx.lineWidth = 1;
     ctx.strokeRect(barX, barY, barW, barH);
 
-    // Stamp dark absorption lines for active flowing elements
+    // Stamp dark absorption lines for active flowing elements (band-shifted)
     if (active.length > 0 && isValveOpen("east")) {
       for (let i = 0; i < active.length; i += 1) {
         const el = active[i];
-        for (let j = 0; j < el.lines.length; j += 1) {
-          const nm = el.lines[j];
+        const lines = getShiftedLines(el);
+        for (let j = 0; j < lines.length; j += 1) {
+          const nm = lines[j];
           const lx = barX + ((nm - 380) / 320) * barW;
 
           // Dark absorption trough
@@ -1045,8 +1100,9 @@
       const reqId = lockStatus.recipe.required[i];
       const spec = ELEMENT_SPECTRA[reqId];
       const isMatched = lockStatus.matched.includes(reqId);
-      for (let j = 0; j < spec.lines.length; j += 1) {
-        const lx = barX + ((spec.lines[j] - 380) / 320) * barW;
+      const reqLines = getShiftedLines(spec);
+      for (let j = 0; j < reqLines.length; j += 1) {
+        const lx = barX + ((reqLines[j] - 380) / 320) * barW;
         // Connect lock pin above spectrum bar
         ctx.fillStyle = isMatched ? "#2dd4bf" : "rgba(148, 163, 184, 0.55)";
         ctx.beginPath();
@@ -1300,24 +1356,50 @@
       ctx.fillText("!", ox, oy + 0.5);
     }
 
-    // Silted flood gate lock warning on Levels 3+
+    // Phase 20: Interactive advanced flood gates on Levels 3+
     if (state.level.number >= 3) {
-      const gx = 415;
-      const gy = 468;
+      const gates = [
+        { x: 415, y: 468, label: "SILT GATE", open: state.siltGateOpen },
+      ];
+      if (state.level.number === 4) {
+        gates.push({ x: 415, y: 158, label: "NORTH GATE", open: state.northGateOpen });
+      }
       const warn = 0.5 + 0.5 * Math.sin(state.time * 5);
 
-      ctx.fillStyle = "rgba(120, 53, 15, 0.78)";
-      ctx.strokeStyle = `rgba(251, 191, 36, ${0.55 + warn * 0.45})`;
+      for (let i = 0; i < gates.length; i += 1) {
+        const g = gates[i];
+        ctx.fillStyle = g.open ? "rgba(6, 78, 59, 0.72)" : "rgba(120, 53, 15, 0.8)";
+        ctx.strokeStyle = g.open
+          ? "#2dd4bf"
+          : `rgba(251, 191, 36, ${0.55 + warn * 0.45})`;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.roundRect(g.x, g.y, 16, g.open ? 22 : 64, 4);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = g.open ? "#99f6e4" : "#fde68a";
+        ctx.font = "700 9px ui-monospace, Consolas, monospace";
+        ctx.textAlign = "center";
+        ctx.fillText(g.open ? `${g.label} ✓` : g.label, g.x + 8, g.y - 10);
+      }
+
+      // Moving floodgate obstacle / timed channel barrier across mid-canal
+      const cycle = Math.sin(state.time * (state.level.number === 4 ? 1.8 : 1.3));
+      const barrierClosed = cycle > 0;
+      const by = 290 + cycle * 44;
+      ctx.fillStyle = barrierClosed ? "rgba(159, 18, 57, 0.72)" : "rgba(15, 118, 110, 0.55)";
+      ctx.strokeStyle = barrierClosed ? "#fb7185" : "#2dd4bf";
       ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.roundRect(gx, gy, 16, 64, 4);
+      ctx.roundRect(690, by, 14, 72, 4);
       ctx.fill();
       ctx.stroke();
 
-      ctx.fillStyle = "#fde68a";
-      ctx.font = "700 9px ui-monospace, Consolas, monospace";
+      ctx.fillStyle = barrierClosed ? "#fecdd3" : "#99f6e4";
+      ctx.font = "700 8.5px ui-monospace, Consolas, monospace";
       ctx.textAlign = "center";
-      ctx.fillText("SILT GATE", gx + 8, gy - 10);
+      ctx.fillText(barrierClosed ? "BARRIER SEALED" : "BARRIER OPEN", 697, by - 9);
     }
 
     ctx.restore();
