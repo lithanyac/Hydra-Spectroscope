@@ -30,6 +30,7 @@
   const btnNextLevel = document.getElementById("btn-next-level");
   const btnRetryLevel = document.getElementById("btn-retry-level");
   const btnMenu = document.getElementById("btn-menu");
+  const btnRotatePrism = document.getElementById("btn-rotate-prism");
   const btnToggleGrid = document.getElementById("btn-toggle-grid");
   const btnReset = document.getElementById("btn-reset");
   const levelCards = Array.from(document.querySelectorAll(".level-card"));
@@ -163,13 +164,16 @@
     const activeIds = getActiveValveIds();
     const matched = recipe.required.filter((id) => activeIds.includes(id));
     const extras = activeIds.filter((id) => !recipe.required.includes(id));
+    const prismAligned =
+      state.level.number < 3 || (state.prismAngle % 360 === 0);
     const exactMatch =
-      matched.length === recipe.required.length && extras.length === 0;
+      matched.length === recipe.required.length && extras.length === 0 && prismAligned;
     return {
       recipe,
       activeIds,
       matched,
       extras,
+      prismAligned,
       exactMatch,
     };
   }
@@ -379,6 +383,7 @@
     movesLeft: 8,
     timeTotal: 60,
     timeLeft: 60,
+    prismAngle: 0,
     matchAwarded: false,
     matchFlash: 0,
     feedbackText: "",
@@ -565,6 +570,25 @@
 
     canvas.addEventListener("pointerleave", () => {
       state.pointer.active = false;
+    });
+
+    function rotatePrism() {
+      state.prismAngle = (state.prismAngle + 30) % 360;
+      const aligned = state.prismAngle === 0;
+      overlayHint.textContent = aligned
+        ? `Prism rotated to 0° — light bands aligned`
+        : `Prism rotated to ${state.prismAngle}° — align to 0° to lock`;
+      checkExactMatch();
+    }
+
+    if (btnRotatePrism) {
+      btnRotatePrism.addEventListener("click", rotatePrism);
+    }
+
+    window.addEventListener("keydown", (e) => {
+      if (state.screen === "playing" && (e.key === "r" || e.key === "R")) {
+        rotatePrism();
+      }
     });
 
     btnToggleGrid.addEventListener("click", () => {
@@ -923,10 +947,10 @@
       ctx.restore();
     }
 
-    // 3. Confluent-channel optical prism housing around the east junction
+    // 3. Confluent-channel optical prism housing around the east junction (rotatable)
     ctx.save();
     ctx.translate(prismX, prismY);
-    ctx.rotate(-Math.PI * 0.5);
+    ctx.rotate(-Math.PI * 0.5 + (state.prismAngle * Math.PI) / 180);
     ctx.beginPath();
     ctx.moveTo(0, -48);
     ctx.lineTo(42, 34);
@@ -937,6 +961,14 @@
     ctx.lineWidth = 2;
     ctx.strokeStyle = active.length > 0 ? "rgba(186, 242, 255, 0.72)" : "rgba(148, 163, 184, 0.35)";
     ctx.stroke();
+    ctx.restore();
+
+    // Prism rotation readout badge
+    ctx.save();
+    ctx.font = "600 10px ui-monospace, Consolas, monospace";
+    ctx.textAlign = "center";
+    ctx.fillStyle = state.prismAngle === 0 ? "#2dd4bf" : "#fbbf24";
+    ctx.fillText(`PRISM ${state.prismAngle}°`, prismX, prismY - 56);
     ctx.restore();
 
     // Level 2 Phase 10: Split-lane dual spectroscope devices & dual targets
