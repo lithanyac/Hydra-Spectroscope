@@ -1390,9 +1390,10 @@
     ctx.save();
 
     // Moving water obstacles (drifting sediment/debris buoys)
-    const obsCount = state.level.number >= 3 ? 3 : 2;
+    const obsCount = state.level.number === 5 ? 4 : state.level.number >= 3 ? 3 : 2;
     for (let i = 0; i < obsCount; i += 1) {
-      const t = (state.time * (0.22 + i * 0.05) + i * 0.37) % 1;
+      const speedMult = state.level.number === 5 ? 0.34 : 0.22;
+      const t = (state.time * (speedMult + i * 0.05) + i * 0.29) % 1;
       const ox = 320 + t * 560;
       const oy =
         i === 0
@@ -1454,7 +1455,8 @@
       }
 
       // Moving floodgate obstacle / timed channel barrier across mid-canal
-      const cycle = Math.sin(state.time * (state.level.number === 4 ? 1.8 : 1.3));
+      const cycleSpeed = state.level.number === 5 ? 2.2 : state.level.number === 4 ? 1.8 : 1.3;
+      const cycle = Math.sin(state.time * cycleSpeed);
       const barrierClosed = cycle > 0;
       const by = 290 + cycle * 44;
       ctx.fillStyle = barrierClosed ? "rgba(159, 18, 57, 0.72)" : "rgba(15, 118, 110, 0.55)";
