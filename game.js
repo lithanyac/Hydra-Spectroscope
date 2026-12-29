@@ -30,6 +30,9 @@
   const btnNextLevel = document.getElementById("btn-next-level");
   const btnRetryLevel = document.getElementById("btn-retry-level");
   const btnMenu = document.getElementById("btn-menu");
+  const btnPause = document.getElementById("btn-pause");
+  const btnRestart = document.getElementById("btn-restart");
+  const btnSound = document.getElementById("btn-sound");
   const btnRotatePrism = document.getElementById("btn-rotate-prism");
   const btnSwitchBand = document.getElementById("btn-switch-band");
   const btnToggleGrid = document.getElementById("btn-toggle-grid");
@@ -198,6 +201,7 @@
   }
 
   function playFeedbackTone(kind) {
+    if (!state.soundEnabled) return;
     try {
       const AudioCtx = window.AudioContext || window.webkitAudioContext;
       if (!AudioCtx) return;
@@ -309,6 +313,11 @@
 
     if (isWin && state.level.number >= state.unlockedLevel && state.level.number < 5) {
       state.unlockedLevel = state.level.number + 1;
+      try {
+        localStorage.setItem("hydro_spectroscope_unlocked", String(state.unlockedLevel));
+      } catch (_err) {
+        // Ignore storage errors
+      }
       updateLevelCardLocks();
     }
 
@@ -404,7 +413,16 @@
     showGrid: true,
     time: 0,
     score: 0,
-    unlockedLevel: 2,
+    unlockedLevel: (() => {
+      try {
+        const saved = Number(localStorage.getItem("hydro_spectroscope_unlocked"));
+        return Number.isFinite(saved) && saved >= 2 ? Math.min(5, saved) : 2;
+      } catch (_err) {
+        return 2;
+      }
+    })(),
+    paused: false,
+    soundEnabled: true,
     movesLeft: 8,
     timeTotal: 60,
     timeLeft: 60,
@@ -436,6 +454,12 @@
     }
     canvasOverlay.hidden = nextScreen !== "playing";
     btnMenu.hidden = nextScreen !== "playing";
+    if (btnPause) btnPause.hidden = nextScreen !== "playing";
+    if (btnRestart) btnRestart.hidden = nextScreen !== "playing";
+    if (nextScreen !== "playing") {
+      state.paused = false;
+      if (btnPause) btnPause.textContent = "Pause";
+    }
 
     if (nextScreen === "playing") {
       state.matchAwarded = false;
@@ -496,6 +520,31 @@
     btnCloseInstructions.addEventListener("click", () => setScreen("title"));
     btnCloseLevels.addEventListener("click", () => setScreen("title"));
     btnMenu.addEventListener("click", () => setScreen("title"));
+    if (btnPause) {
+      btnPause.addEventListener("click", () => {
+        if (state.screen !== "playing") return;
+        state.paused = !state.paused;
+        btnPause.textContent = state.paused ? "Resume" : "Pause";
+        overlayHint.textContent = state.paused ? "GAME PAUSED — click Resume or press P" : `Level ${state.level.number} resumed`;
+      });
+    }
+    if (btnRestart) {
+      btnRestart.addEventListener("click", () => {
+        state.prismAngle = 0;
+        state.bandIndex = 0;
+        state.siltGateOpen = false;
+        state.northGateOpen = true;
+        if (btnSwitchBand) btnSwitchBand.textContent = "Band: A";
+        startLevelByNumber(state.level.number);
+      });
+    }
+    if (btnSound) {
+      btnSound.addEventListener("click", () => {
+        state.soundEnabled = !state.soundEnabled;
+        btnSound.setAttribute("aria-pressed", String(state.soundEnabled));
+        btnSound.textContent = `Sound: ${state.soundEnabled ? "On" : "Off"}`;
+      });
+    }
     btnNextLevel.addEventListener("click", () => {
       const nextNum = state.level.number < 5 ? state.level.number + 1 : 1;
       startLevelByNumber(nextNum);
@@ -534,7 +583,7 @@
     });
 
     canvas.addEventListener("pointerdown", (e) => {
-      if (state.screen !== "playing") {
+      if (state.screen !== "playing" || state.paused) {
         return;
       }
       const pos = clientToLogical(e.clientX, e.clientY);
@@ -654,6 +703,9 @@
         rotatePrism();
       } else if (state.screen === "playing" && (e.key === "b" || e.key === "B")) {
         switchBand();
+      } else if (state.screen === "playing" && (e.key === "p" || e.key === "P")) {
+        state.paused = !state.paused;
+        if (btnPause) btnPause.textContent = state.paused ? "Resume" : "Pause";
       }
     });
 
@@ -1687,22 +1739,24 @@
       state.fpsTimer = 0;
     }
 
-    updateParticles(dt);
-    if (state.matchFlash > 0) {
-      state.matchFlash = Math.max(0, state.matchFlash - dt);
-    }
-    if (state.feedbackTimer > 0) {
-      state.feedbackTimer = Math.max(0, state.feedbackTimer - dt);
-    }
-    if (state.screen === "playing" && !state.levelOutcome && state.timeLeft > 0) {
-      state.timeLeft = Math.max(0, state.timeLeft - dt);
-      updateTimerHud();
-      if (state.timeLeft <= 0) {
-        const msg = "TIME EXPIRED — LEVEL FAILED";
-        overlayHint.textContent = msg;
-        showFeedback(msg, "incorrect");
-        playFeedbackTone("incorrect");
-        showResultPanel("lose");
+    if (!state.paused) {
+      updateParticles(dt);
+      if (state.matchFlash > 0) {
+        state.matchFlash = Math.max(0, state.matchFlash - dt);
+      }
+      if (state.feedbackTimer > 0) {
+        state.feedbackTimer = Math.max(0, state.feedbackTimer - dt);
+      }
+      if (state.screen === "playing" && !state.levelOutcome && state.timeLeft > 0) {
+        state.timeLeft = Math.max(0, state.timeLeft - dt);
+        updateTimerHud();
+        if (state.timeLeft <= 0) {
+          const msg = "TIME EXPIRED — LEVEL FAILED";
+          overlayHint.textContent = msg;
+          showFeedback(msg, "incorrect");
+          playFeedbackTone("incorrect");
+          showResultPanel("lose");
+        }
       }
     }
     drawBackground();
