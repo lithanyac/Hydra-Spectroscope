@@ -5,6 +5,7 @@
   const canvas = document.getElementById("game-canvas");
   const ctx = canvas.getContext("2d");
 
+  const hudScore = document.getElementById("hud-score");
   const hudFps = document.getElementById("hud-fps");
   const hudWavelength = document.getElementById("hud-wavelength");
   const viewportInfo = document.getElementById("viewport-info");
@@ -131,15 +132,83 @@
     return channel.valves.every(isValveOpen);
   }
 
-  function getActiveElements() {
-    if (!isValveOpen("intake")) {
+  // Target elemental lock recipes per level (must match EXACTLY to unlock).
+  const LEVEL_LOCKS = {
+    1: { required: ["intake", "north"], label: "Hydro + Ion" },
+    2: { required: ["intake", "center"], label: "Hydro + Thermal" },
+    3: { required: ["intake", "north", "south"], label: "Hydro + Ion + Plasma" },
+    4: { required: ["intake", "north", "center", "south"], label: "Full Spectrum" },
+  };
+
+  function getActiveValveIds() {
+    if (!isValveOpen("intake") || !isValveOpen("east")) {
       return [];
     }
-    const active = [ELEMENT_SPECTRA.intake];
-    if (isValveOpen("north")) active.push(ELEMENT_SPECTRA.north);
-    if (isValveOpen("center")) active.push(ELEMENT_SPECTRA.center);
-    if (isValveOpen("south")) active.push(ELEMENT_SPECTRA.south);
-    return active;
+    const ids = ["intake"];
+    if (isValveOpen("north")) ids.push("north");
+    if (isValveOpen("center")) ids.push("center");
+    if (isValveOpen("south")) ids.push("south");
+    return ids;
+  }
+
+  function getLockMatchStatus() {
+    const recipe = LEVEL_LOCKS[state.level.number] || LEVEL_LOCKS[1];
+    const activeIds = getActiveValveIds();
+    const matched = recipe.required.filter((id) => activeIds.includes(id));
+    const extras = activeIds.filter((id) => !recipe.required.includes(id));
+    const exactMatch =
+      matched.length === recipe.required.length && extras.length === 0;
+    return {
+      recipe,
+      activeIds,
+      matched,
+      extras,
+      exactMatch,
+    };
+  }
+
+  function playMatchChime() {
+    try {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) return;
+      const ac = new AudioCtx();
+      const now = ac.currentTime;
+      [523.25, 659.25, 783.99].forEach((freq, idx) => {
+        const osc = ac.createOscillator();
+        const gain = ac.createGain();
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(freq, now + idx * 0.08);
+        gain.gain.setValueAtTime(0.001, now + idx * 0.08);
+        gain.gain.exponentialRampToValueAtTime(0.08, now + idx * 0.08 + 0.03);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.08 + 0.35);
+        osc.connect(gain);
+        gain.connect(ac.destination);
+        osc.start(now + idx * 0.08);
+        osc.stop(now + idx * 0.08 + 0.38);
+      });
+    } catch (_err) {
+      // Ignore audio errors if blocked by browser autoplay policy.
+    }
+  }
+
+  function checkExactMatch() {
+    const status = getLockMatchStatus();
+    if (status.exactMatch && !state.matchAwarded) {
+      state.matchAwarded = true;
+      state.score += 100 * state.level.number;
+      state.matchFlash = 2.4;
+      if (hudScore) {
+        hudScore.textContent = String(state.score);
+      }
+      overlayHint.textContent = `EXACT MATCH! +${100 * state.level.number} pts — ${status.recipe.label} lock engaged`;
+      playMatchChime();
+    } else if (!status.exactMatch) {
+      state.matchAwarded = false;
+    }
+  }
+
+  function getActiveElements() {
+    return getActiveValveIds().map((id) => ELEMENT_SPECTRA[id]);
   }
 
   // Bioluminescent particles drifting through the futuristic background.
@@ -169,6 +238,9 @@
     offsetY: 0,
     showGrid: true,
     time: 0,
+    score: 0,
+    matchAwarded: false,
+    matchFlash: 0,
     pointer: {
       active: false,
       x: LOGICAL_WIDTH / 2,
@@ -187,8 +259,11 @@
     btnMenu.hidden = nextScreen !== "playing";
 
     if (nextScreen === "playing") {
+      state.matchAwarded = false;
+      const recipe = LEVEL_LOCKS[state.level.number] || LEVEL_LOCKS[1];
       hudWavelength.textContent = state.level.wavelength;
-      overlayHint.textContent = `Level ${state.level.number}: ${state.level.name} — click elemental valves to toggle water paths`;
+      overlayHint.textContent = `Level ${state.level.number} Target Lock: ${recipe.label} — toggle valves to align absorption lines`;
+      checkExactMatch();
     }
   }
 
@@ -288,6 +363,7 @@
           v.open = !v.open;
           hudWavelength.textContent = v.wavelength;
           overlayHint.textContent = `${v.element} valve (${v.label}) ${v.open ? "OPEN" : "CLOSED"} — ${v.wavelength}`;
+          checkExactMatch();
           return;
         }
       }
@@ -711,6 +787,49 @@
       ctx.fillText("NO CONFLUENT SIGNAL — OPEN H2O & OUT VALVES", barX + barW * 0.5, barY + barH * 0.5 + 1);
     }
 
+    // Phase 5: Target connect locks aligned directly with required absorption lines
+    const lockStatus = getLockMatchStatus();
+    for (let i = 0; i < lockStatus.recipe.required.length; i += 1) {
+      const reqId = lockStatus.recipe.required[i];
+      const spec = ELEMENT_SPECTRA[reqId];
+      const isMatched = lockStatus.matched.includes(reqId);
+      for (let j = 0; j < spec.lines.length; j += 1) {
+        const lx = barX + ((spec.lines[j] - 380) / 320) * barW;
+        // Connect lock pin above spectrum bar
+        ctx.fillStyle = isMatched ? "#2dd4bf" : "rgba(148, 163, 184, 0.55)";
+        ctx.beginPath();
+        ctx.arc(lx, barY - 6, 3.2, 0, Math.PI * 2);
+        ctx.fill();
+
+        if (isMatched) {
+          ctx.strokeStyle = spec.color;
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.moveTo(lx, barY - 3);
+          ctx.lineTo(lx, barY);
+          ctx.stroke();
+        }
+      }
+    }
+
+    // Compact lock match status badge on right edge of spectrum header
+    ctx.textAlign = "right";
+    ctx.font = "700 10px ui-monospace, Consolas, monospace";
+    if (lockStatus.exactMatch) {
+      ctx.fillStyle = "#2dd4bf";
+      ctx.fillText("EXACT MATCH", barX + barW, barY - 14);
+    } else if (lockStatus.extras.length > 0) {
+      ctx.fillStyle = "#fbbf24";
+      ctx.fillText(`EXTRA: ${lockStatus.extras.length}`, barX + barW, barY - 14);
+    } else {
+      ctx.fillStyle = "#8ab0bf";
+      ctx.fillText(
+        `LOCKS ${lockStatus.matched.length}/${lockStatus.recipe.required.length}`,
+        barX + barW,
+        barY - 14
+      );
+    }
+
     // Active element light-colour legend pills
     let pillX = barX;
     const pillY = barY + barH + 22;
@@ -805,6 +924,9 @@
     }
 
     updateParticles(dt);
+    if (state.matchFlash > 0) {
+      state.matchFlash = Math.max(0, state.matchFlash - dt);
+    }
     drawBackground();
     drawPlayfieldFrame();
 
