@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Hydro Spectroscope</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="hud-bar" aria-label="Game status">
+      <div class="brand">
+        <span class="brand-dot" aria-hidden="true"></span>
+        <h1 class="brand-title">Hydro Spectroscope</h1>
+      </div>
+
+      <div class="hud-metrics">
+        <div class="metric">
+          <span class="metric-label">Score</span>
+          <span class="metric-value" id="hud-score">0</span>
+        </div>
+        <div class="metric">
+          <span class="metric-label">Wavelength</span>
+          <span class="metric-value" id="hud-wavelength">486 nm</span>
+        </div>
+        <div class="metric">
+          <span class="metric-label">FPS</span>
+          <span class="metric-value" id="hud-fps">60</span>
+        </div>
+      </div>
+    </header>
+
+    <main class="stage-container" id="stage-container">
+      <canvas id="game-canvas" aria-label="Hydro Spectroscope 2D game canvas">
+        Your browser does not support the HTML5 2D canvas element.
+      </canvas>
+      <div class="canvas-overlay" id="canvas-overlay">
+        <p class="overlay-hint" id="overlay-hint">
+          Canvas ready — move pointer or tap to test coordinates
+        </p>
+      </div>
+    </main>
+
+    <footer class="control-bar" aria-label="Game controls">
+      <span class="control-info" id="viewport-info">0 × 0 px (DPR 1)</span>
+      <div class="control-actions">
+        <button type="button" class="btn" id="btn-toggle-grid" aria-pressed="true">
+          Grid: On
+        </button>
+        <button type="button" class="btn btn-primary" id="btn-reset">
+          Reset View
+        </button>
+      </div>
+    </footer>
+  </div>
+
+  <script src="game.js" defer></script>
+</body>
+</html>
