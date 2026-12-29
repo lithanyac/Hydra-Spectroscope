@@ -46,7 +46,7 @@
     4: { code: "04", name: "Hadal Core", minNm: 380, maxNm: 700, depth: "8,900 m", accent: "#f472b6" },
   };
 
-  // Ambient bioluminescent particles for the futuristic backdrop.
+  // Ambient bioluminescent particles drifting through the aqueduct basin.
   const PARTICLE_COUNT = 54;
   const particles = Array.from({ length: PARTICLE_COUNT }, (_, i) => ({
     x: ((i * 197.3) % LOGICAL_WIDTH),
@@ -55,8 +55,68 @@
     speedY: 12 + (i % 5) * 6.5,
     drift: 0.4 + (i % 3) * 0.35,
     phase: i * 0.8,
-    alpha: 0.18 + (i % 5) * 0.1,
+    alpha: 0.16 + (i % 5) * 0.09,
   }));
+
+  // Braided delta aqueduct channels defined as cubic Bezier splines across the 1280x720 basin.
+  const AQUEDUCT_CHANNELS = [
+    // Upper outer distributary
+    { p0: [-20, 340], p1: [240, 290], p2: [430, 110], p3: [740, 130], width: 54, speed: 0.24, flowOffset: 0.0 },
+    { p0: [740, 130], p1: [940, 145], p2: [1080, 95], p3: [1300, 120], width: 48, speed: 0.26, flowOffset: 0.35 },
+    // Upper-mid braided channel
+    { p0: [120, 345], p1: [330, 240], p2: [520, 275], p3: [780, 225], width: 46, speed: 0.28, flowOffset: 0.18 },
+    { p0: [780, 225], p1: [960, 190], p2: [1090, 255], p3: [1300, 240], width: 44, speed: 0.27, flowOffset: 0.52 },
+    // Primary central spillway channel
+    { p0: [-20, 360], p1: [280, 355], p2: [560, 380], p3: [860, 355], width: 70, speed: 0.32, flowOffset: 0.08 },
+    { p0: [860, 355], p1: [1020, 340], p2: [1130, 365], p3: [1300, 360], width: 64, speed: 0.33, flowOffset: 0.41 },
+    // Lower-mid braided channel
+    { p0: [120, 375], p1: [350, 485], p2: [540, 445], p3: [800, 495], width: 48, speed: 0.27, flowOffset: 0.62 },
+    { p0: [800, 495], p1: [980, 530], p2: [1110, 465], p3: [1300, 485], width: 44, speed: 0.26, flowOffset: 0.84 },
+    // Lower outer distributary
+    { p0: [-20, 380], p1: [250, 435], p2: [430, 610], p3: [730, 595], width: 52, speed: 0.23, flowOffset: 0.29 },
+    { p0: [730, 595], p1: [950, 580], p2: [1090, 625], p3: [1300, 600], width: 48, speed: 0.25, flowOffset: 0.71 },
+    // Cross-braid feeder links connecting adjacent channels
+    { p0: [355, 250], p1: [420, 295], p2: [460, 330], p3: [520, 365], width: 28, speed: 0.29, flowOffset: 0.45 },
+    { p0: [380, 470], p1: [445, 425], p2: [495, 395], p3: [565, 375], width: 28, speed: 0.28, flowOffset: 0.12 },
+    { p0: [690, 138], p1: [725, 175], p2: [740, 200], p3: [770, 224], width: 26, speed: 0.3, flowOffset: 0.78 },
+    { p0: [745, 232], p1: [790, 280], p2: [820, 315], p3: [855, 355], width: 30, speed: 0.31, flowOffset: 0.33 },
+    { p0: [765, 495], p1: [805, 445], p2: [830, 400], p3: [860, 358], width: 30, speed: 0.3, flowOffset: 0.57 },
+    { p0: [695, 592], p1: [735, 550], p2: [760, 525], p3: [795, 496], width: 26, speed: 0.29, flowOffset: 0.91 },
+    { p0: [985, 195], p1: [1015, 270], p2: [1025, 315], p3: [1045, 345], width: 24, speed: 0.32, flowOffset: 0.22 },
+    { p0: [995, 520], p1: [1025, 445], p2: [1035, 405], p3: [1055, 355], width: 24, speed: 0.31, flowOffset: 0.66 },
+  ];
+
+  // Sculpted silt bars / raised masonry islands sitting between the braided channels.
+  const DELTA_ISLANDS = [
+    { x: 525, y: 185, rx: 108, ry: 32, rot: -0.14 },
+    { x: 645, y: 295, rx: 95, ry: 28, rot: 0.08 },
+    { x: 545, y: 535, rx: 112, ry: 34, rot: 0.13 },
+    { x: 665, y: 428, rx: 96, ry: 26, rot: -0.09 },
+    { x: 935, y: 278, rx: 66, ry: 22, rot: 0.06 },
+    { x: 940, y: 432, rx: 68, ry: 23, rot: -0.07 },
+    { x: 1135, y: 182, rx: 72, ry: 24, rot: -0.04 },
+    { x: 1140, y: 540, rx: 74, ry: 24, rot: 0.05 },
+    { x: 255, y: 195, rx: 74, ry: 24, rot: -0.22 },
+    { x: 260, y: 525, rx: 76, ry: 24, rot: 0.21 },
+  ];
+
+  // Optical sluice / flow gauge beacons positioned at major branch junctions.
+  const SLUICE_NODES = [
+    { x: 120, y: 360, label: "IN-01" },
+    { x: 740, y: 130, label: "N-1" },
+    { x: 780, y: 225, label: "N-2" },
+    { x: 860, y: 355, label: "CORE" },
+    { x: 800, y: 495, label: "S-2" },
+    { x: 730, y: 595, label: "S-1" },
+    { x: 1045, y: 350, label: "OUT" },
+  ];
+
+  // Cross-aqueduct bridge spans anchoring the architectural depth.
+  const AQUEDUCT_BRIDGES = [
+    { x: 300, width: 22 },
+    { x: 620, width: 26 },
+    { x: 1075, width: 20 },
+  ];
 
   const state = {
     screen: "title", // "title" | "instructions" | "levels" | "playing"
@@ -394,14 +454,264 @@
     ctx.restore();
   }
 
+  function traceChannel(ch) {
+    ctx.beginPath();
+    ctx.moveTo(ch.p0[0], ch.p0[1]);
+    ctx.bezierCurveTo(ch.p1[0], ch.p1[1], ch.p2[0], ch.p2[1], ch.p3[0], ch.p3[1]);
+  }
+
+  function sampleBezier(ch, t) {
+    const u = 1 - t;
+    const tt = t * t;
+    const uu = u * u;
+    const uuu = uu * u;
+    const ttt = tt * t;
+    return {
+      x: uuu * ch.p0[0] + 3 * uu * t * ch.p1[0] + 3 * u * tt * ch.p2[0] + ttt * ch.p3[0],
+      y: uuu * ch.p0[1] + 3 * uu * t * ch.p1[1] + 3 * u * tt * ch.p2[1] + ttt * ch.p3[1],
+    };
+  }
+
+  function drawAqueductBasinTerrain() {
+    // Stepped stone/composite basin shading with subtle topographic contours.
+    const basinGrad = ctx.createLinearGradient(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
+    basinGrad.addColorStop(0, "rgba(10, 26, 38, 0.92)");
+    basinGrad.addColorStop(0.5, "rgba(6, 19, 30, 0.88)");
+    basinGrad.addColorStop(1, "rgba(4, 14, 24, 0.94)");
+    ctx.fillStyle = basinGrad;
+    ctx.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
+
+    // Subtle elevation terraces echoing the delta fan.
+    ctx.save();
+    for (let i = 0; i < 4; i += 1) {
+      const r = 210 + i * 165;
+      ctx.strokeStyle = `rgba(56, 217, 245, ${0.055 - i * 0.01})`;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.ellipse(110, LOGICAL_HEIGHT * 0.5, r * 1.65, r * 0.72, 0, -Math.PI * 0.5, Math.PI * 0.5);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  function drawBraidedAqueduct() {
+    const lvl = LEVELS[state.selectedLevel];
+    const accent = lvl.accent;
+
+    ctx.save();
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+
+    // 1. Outer masonry parapet / drop rim around every braided channel.
+    for (let i = 0; i < AQUEDUCT_CHANNELS.length; i += 1) {
+      const ch = AQUEDUCT_CHANNELS[i];
+      traceChannel(ch);
+      ctx.strokeStyle = "rgba(1, 7, 14, 0.9)";
+      ctx.lineWidth = ch.width + 22;
+      ctx.stroke();
+
+      traceChannel(ch);
+      ctx.strokeStyle = "rgba(46, 98, 122, 0.42)";
+      ctx.lineWidth = ch.width + 12;
+      ctx.stroke();
+
+      traceChannel(ch);
+      ctx.strokeStyle = "rgba(11, 44, 62, 0.95)";
+      ctx.lineWidth = ch.width + 4;
+      ctx.stroke();
+    }
+
+    // 2. Deep channel water bed.
+    for (let i = 0; i < AQUEDUCT_CHANNELS.length; i += 1) {
+      const ch = AQUEDUCT_CHANNELS[i];
+      traceChannel(ch);
+      ctx.strokeStyle = "rgba(10, 62, 86, 0.9)";
+      ctx.lineWidth = ch.width - 2;
+      ctx.stroke();
+
+      // Inner luminous flow core.
+      traceChannel(ch);
+      ctx.strokeStyle = "rgba(38, 158, 186, 0.34)";
+      ctx.lineWidth = ch.width * 0.62;
+      ctx.stroke();
+    }
+
+    // 3. Upstream intake spillway reservoir (left edge).
+    const intakeGrad = ctx.createRadialGradient(55, 360, 12, 85, 360, 150);
+    intakeGrad.addColorStop(0, "rgba(56, 217, 245, 0.48)");
+    intakeGrad.addColorStop(0.55, "rgba(14, 92, 118, 0.65)");
+    intakeGrad.addColorStop(1, "rgba(6, 36, 54, 0)");
+    ctx.fillStyle = intakeGrad;
+    ctx.beginPath();
+    ctx.arc(65, 360, 150, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 4. Animated flowing current streaks moving downstream.
+    ctx.save();
+    for (let i = 0; i < AQUEDUCT_CHANNELS.length; i += 1) {
+      const ch = AQUEDUCT_CHANNELS[i];
+      ctx.setLineDash([28, 44]);
+      ctx.lineDashOffset = -(state.time * 78 * (ch.speed / 0.25) + ch.flowOffset * 120);
+      traceChannel(ch);
+      ctx.strokeStyle = "rgba(125, 240, 255, 0.28)";
+      ctx.lineWidth = Math.max(2, ch.width * 0.14);
+      ctx.stroke();
+
+      ctx.setLineDash([12, 58]);
+      ctx.lineDashOffset = -(state.time * 112 * (ch.speed / 0.25) + ch.flowOffset * 180 + 25);
+      traceChannel(ch);
+      ctx.strokeStyle = accent;
+      ctx.globalAlpha = 0.28;
+      ctx.lineWidth = Math.max(1.5, ch.width * 0.08);
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+    }
+    ctx.restore();
+
+    // 5. Shimmering caustic packets travelling along the braided waterways.
+    for (let i = 0; i < AQUEDUCT_CHANNELS.length; i += 1) {
+      const ch = AQUEDUCT_CHANNELS[i];
+      for (let k = 0; k < 2; k += 1) {
+        const t = (state.time * ch.speed + ch.flowOffset + k * 0.5) % 1;
+        const pt = sampleBezier(ch, t);
+        const pulse = 0.5 + 0.5 * Math.sin(state.time * 3 + i + k * 2);
+        const r = Math.max(2.5, ch.width * 0.09) + pulse * 2;
+        ctx.fillStyle = `rgba(180, 248, 255, ${0.24 + pulse * 0.25})`;
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    // 6. Sculpted raised delta islands / silt bars separating braids.
+    for (let i = 0; i < DELTA_ISLANDS.length; i += 1) {
+      const isl = DELTA_ISLANDS[i];
+      ctx.save();
+      ctx.translate(isl.x, isl.y);
+      ctx.rotate(isl.rot);
+
+      // Drop shadow into surrounding water.
+      ctx.fillStyle = "rgba(1, 7, 14, 0.55)";
+      ctx.beginPath();
+      ctx.ellipse(3, 5, isl.rx + 4, isl.ry + 4, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Masonry/silt bar body.
+      const islGrad = ctx.createLinearGradient(0, -isl.ry, 0, isl.ry);
+      islGrad.addColorStop(0, "#122b3d");
+      islGrad.addColorStop(1, "#091824");
+      ctx.fillStyle = islGrad;
+      ctx.strokeStyle = "rgba(74, 186, 214, 0.28)";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, isl.rx, isl.ry, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Inner terrace contour line.
+      ctx.strokeStyle = "rgba(45, 212, 191, 0.16)";
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, isl.rx * 0.68, isl.ry * 0.62, 0, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.restore();
+    }
+
+    // 7. Cross-aqueduct bridges / stone arch spans.
+    for (let i = 0; i < AQUEDUCT_BRIDGES.length; i += 1) {
+      const b = AQUEDUCT_BRIDGES[i];
+      ctx.save();
+      // Cast shadow onto water below.
+      ctx.fillStyle = "rgba(0, 6, 12, 0.45)";
+      ctx.fillRect(b.x + 6, 0, b.width, LOGICAL_HEIGHT);
+
+      // Bridge deck.
+      const deckGrad = ctx.createLinearGradient(b.x, 0, b.x + b.width, 0);
+      deckGrad.addColorStop(0, "#0b2030");
+      deckGrad.addColorStop(0.5, "#17384f");
+      deckGrad.addColorStop(1, "#0b2030");
+      ctx.fillStyle = deckGrad;
+      ctx.fillRect(b.x, 0, b.width, LOGICAL_HEIGHT);
+
+      // Parapet rails with faint accent lighting.
+      ctx.strokeStyle = "rgba(56, 217, 245, 0.34)";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(b.x, 0);
+      ctx.lineTo(b.x, LOGICAL_HEIGHT);
+      ctx.moveTo(b.x + b.width, 0);
+      ctx.lineTo(b.x + b.width, LOGICAL_HEIGHT);
+      ctx.stroke();
+
+      // Bridge deck expansion seams.
+      ctx.strokeStyle = "rgba(56, 217, 245, 0.12)";
+      ctx.lineWidth = 1;
+      for (let y = 36; y < LOGICAL_HEIGHT; y += 48) {
+        ctx.beginPath();
+        ctx.moveTo(b.x + 2, y);
+        ctx.lineTo(b.x + b.width - 2, y);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    // 8. Glowing sluice gauge beacons at branch junctions.
+    for (let i = 0; i < SLUICE_NODES.length; i += 1) {
+      const n = SLUICE_NODES[i];
+      const pulse = 0.5 + 0.5 * Math.sin(state.time * 2.4 + i * 1.1);
+
+      ctx.save();
+      ctx.strokeStyle = accent;
+      ctx.globalAlpha = 0.25 + pulse * 0.25;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(n.x, n.y, 12 + pulse * 5, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.globalAlpha = 0.9;
+      ctx.fillStyle = "#061826";
+      ctx.beginPath();
+      ctx.arc(n.x, n.y, 6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = accent;
+      ctx.beginPath();
+      ctx.arc(n.x, n.y, 2.5, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.font = "600 10px 'Cascadia Code', Consolas, monospace";
+      ctx.fillStyle = "rgba(215, 244, 255, 0.72)";
+      ctx.textAlign = "center";
+      ctx.fillText(n.label, n.x, n.y - 16);
+      ctx.restore();
+    }
+
+    ctx.restore();
+  }
+
   function drawPlayfieldFrame() {
     ctx.save();
     ctx.translate(state.offsetX, state.offsetY);
     ctx.scale(state.scale, state.scale);
 
+    // Phase 3 braided delta aqueduct 2D environment.
+    drawAqueductBasinTerrain();
+    drawBraidedAqueduct();
+
+    // Subtle futuristic overlays (stronger on title screen, gentler during play).
+    ctx.save();
+    ctx.globalAlpha = state.screen === "playing" ? 0.35 : 0.72;
+    drawOpticalRings();
+    drawSpectralWaves();
+    ctx.restore();
+
+    drawParticles();
+
     // Flat reference grid (toggleable).
     if (state.showGrid) {
-      ctx.strokeStyle = "rgba(56, 217, 245, 0.07)";
+      ctx.strokeStyle = "rgba(56, 217, 245, 0.08)";
       ctx.lineWidth = 1;
       const step = 80;
       ctx.beginPath();
@@ -416,11 +726,6 @@
       ctx.stroke();
     }
 
-    drawHorizonGrid();
-    drawOpticalRings();
-    drawSpectralWaves();
-    drawParticles();
-
     // Pointer reticle when actively playing.
     if (state.screen === "playing") {
       const { x, y, active } = state.pointer;
@@ -431,7 +736,7 @@
       ctx.arc(x, y, active ? 20 : 14, 0, Math.PI * 2);
       ctx.stroke();
 
-      ctx.strokeStyle = "rgba(56, 217, 245, 0.25)";
+      ctx.strokeStyle = "rgba(56, 217, 245, 0.28)";
       ctx.lineWidth = 1;
       ctx.beginPath();
       ctx.moveTo(x, 0);
@@ -442,7 +747,7 @@
     }
 
     // Subtle logical boundary frame.
-    ctx.strokeStyle = "rgba(56, 217, 245, 0.24)";
+    ctx.strokeStyle = "rgba(56, 217, 245, 0.28)";
     ctx.lineWidth = 2;
     ctx.strokeRect(1, 1, LOGICAL_WIDTH - 2, LOGICAL_HEIGHT - 2);
 
