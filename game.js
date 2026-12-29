@@ -159,6 +159,7 @@
     2: { required: ["intake", "north", "center"], label: "Dual Targets: Lane A (ION) + Lane B (THM)" },
     3: { required: ["intake", "north", "south"], label: "Hydro + Ion + Plasma" },
     4: { required: ["intake", "north", "center", "south"], label: "Full Spectrum" },
+    5: { required: ["intake", "north", "center", "south"], label: "Final Master Resonance" },
   };
 
   function getActiveValveIds() {
@@ -228,12 +229,14 @@
     2: 7,
     3: 6,
     4: 6,
+    5: 6,
   };
   const LEVEL_TIMERS = {
     1: 60,
     2: 45,
     3: 35,
     4: 28,
+    5: 25,
   };
   const EXACT_MATCH_REFUND = 2;
 
@@ -296,10 +299,10 @@
   function showResultPanel(outcome) {
     if (!panelResult) return;
     const isWin = outcome === "win";
-    const hasNext = state.level.number < 4;
+    const hasNext = state.level.number < 5;
     state.levelOutcome = outcome;
 
-    if (isWin && state.level.number >= state.unlockedLevel && state.level.number < 4) {
+    if (isWin && state.level.number >= state.unlockedLevel && state.level.number < 5) {
       state.unlockedLevel = state.level.number + 1;
       updateLevelCardLocks();
     }
@@ -310,7 +313,9 @@
         ? "Level 2 Complete — Level 3 Unlocked!"
         : state.level.number === 3
           ? "Level 3 Complete — Level 4 Unlocked!"
-          : `Level ${state.level.number} Complete — Exit Unlocked!`
+          : state.level.number === 4
+            ? "Level 4 Complete — Final Level Unlocked!"
+            : "Final Level Complete — Master Victory!"
       : `Level ${state.level.number} Failed`;
     resultSummary.textContent = isWin
       ? `All elemental targets activated! Score: ${state.score} · Moves remaining: ${state.movesLeft} · Time left: ${Math.ceil(state.timeLeft)}s.`
@@ -487,7 +492,7 @@
     btnCloseLevels.addEventListener("click", () => setScreen("title"));
     btnMenu.addEventListener("click", () => setScreen("title"));
     btnNextLevel.addEventListener("click", () => {
-      const nextNum = state.level.number < 4 ? state.level.number + 1 : 1;
+      const nextNum = state.level.number < 5 ? state.level.number + 1 : 1;
       startLevelByNumber(nextNum);
     });
     btnRetryLevel.addEventListener("click", () => {
