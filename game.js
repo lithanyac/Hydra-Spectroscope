@@ -7,6 +7,7 @@
 
   const hudScore = document.getElementById("hud-score");
   const hudMoves = document.getElementById("hud-moves");
+  const hudTimer = document.getElementById("hud-timer");
   const hudFps = document.getElementById("hud-fps");
   const hudWavelength = document.getElementById("hud-wavelength");
   const viewportInfo = document.getElementById("viewport-info");
@@ -211,6 +212,12 @@
     3: 6,
     4: 6,
   };
+  const LEVEL_TIMERS = {
+    1: 60,
+    2: 45,
+    3: 35,
+    4: 28,
+  };
   const EXACT_MATCH_REFUND = 2;
 
   function updateMovesHud() {
@@ -220,9 +227,20 @@
     }
   }
 
+  function updateTimerHud() {
+    if (hudTimer) {
+      const secs = Math.max(0, Math.ceil(state.timeLeft));
+      hudTimer.textContent = `${secs}s`;
+      hudTimer.style.color = secs <= 10 ? "#fb7185" : "";
+    }
+  }
+
   function resetMoveBudget() {
     state.movesLeft = LEVEL_MOVE_BUDGETS[state.level.number] || 8;
+    state.timeTotal = LEVEL_TIMERS[state.level.number] || 60;
+    state.timeLeft = state.timeTotal;
     updateMovesHud();
+    updateTimerHud();
   }
 
   function checkExactMatch(toggledValve) {
@@ -334,6 +352,8 @@
     time: 0,
     score: 0,
     movesLeft: 8,
+    timeTotal: 60,
+    timeLeft: 60,
     matchAwarded: false,
     matchFlash: 0,
     feedbackText: "",
@@ -1276,6 +1296,17 @@
     }
     if (state.feedbackTimer > 0) {
       state.feedbackTimer = Math.max(0, state.feedbackTimer - dt);
+    }
+    if (state.screen === "playing" && !state.levelOutcome && state.timeLeft > 0) {
+      state.timeLeft = Math.max(0, state.timeLeft - dt);
+      updateTimerHud();
+      if (state.timeLeft <= 0) {
+        const msg = "TIME EXPIRED — LEVEL FAILED";
+        overlayHint.textContent = msg;
+        showFeedback(msg, "incorrect");
+        playFeedbackTone("incorrect");
+        showResultPanel("lose");
+      }
     }
     drawBackground();
     drawPlayfieldFrame();
