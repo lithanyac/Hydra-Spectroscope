@@ -485,6 +485,37 @@
           return;
         }
       }
+
+      // Phase 11: Independent lane spectroscope clicking on Level 2
+      if (state.level.number === 2) {
+        const laneControls = [
+          { x: 785, y: 175, valveId: "north", laneName: "Lane A" },
+          { x: 785, y: 495, valveId: "center", laneName: "Lane B" },
+        ];
+        for (let i = 0; i < laneControls.length; i += 1) {
+          const lc = laneControls[i];
+          const dx = pos.x - lc.x;
+          const dy = pos.y - lc.y;
+          if (dx * dx + dy * dy <= 34 * 34) {
+            const v = elementalValves.find((item) => item.id === lc.valveId);
+            if (!v) return;
+            if (state.movesLeft <= 0) {
+              const msg = "OUT OF MOVES — CLICK RESET VIEW";
+              overlayHint.textContent = msg;
+              showFeedback(msg, "incorrect");
+              playFeedbackTone("incorrect");
+              return;
+            }
+            state.movesLeft -= 1;
+            updateMovesHud();
+            v.open = !v.open;
+            hudWavelength.textContent = v.wavelength;
+            overlayHint.textContent = `${lc.laneName} (${v.label}) ${v.open ? "LOCKED" : "OPEN"} — ${state.movesLeft} moves left`;
+            checkExactMatch(v);
+            return;
+          }
+        }
+      }
     });
 
     canvas.addEventListener("pointerleave", () => {
@@ -1108,12 +1139,30 @@
     ctx.setLineDash([]);
 
     const lanes = [
-      { x: 785, y: 175, label: "LANE A // SPEC-01", target: "TARGET: ION 532nm", color: "#2dd4bf", active: laneAOn },
-      { x: 785, y: 495, label: "LANE B // SPEC-02", target: "TARGET: THM 589nm", color: "#facc15", active: laneBOn },
+      { x: 785, y: 175, label: "LANE A // SPEC-01", target: "TARGET: ION 532nm", color: "#2dd4bf", nm: 532, active: laneAOn },
+      { x: 785, y: 495, label: "LANE B // SPEC-02", target: "TARGET: THM 589nm", color: "#facc15", nm: 589, active: laneBOn },
     ];
+
+    const barX = 876;
+    const barY = 594;
+    const barW = 364;
 
     for (let i = 0; i < lanes.length; i += 1) {
       const ln = lanes[i];
+
+      // Connect active lane spectroscope to its absorption light band on the spectrum bar
+      if (ln.active) {
+        const bandX = barX + ((ln.nm - 380) / 320) * barW;
+        ctx.save();
+        ctx.strokeStyle = ln.color;
+        ctx.globalAlpha = 0.5;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(ln.x, ln.y + 16);
+        ctx.quadraticCurveTo((ln.x + bandX) * 0.5, ln.y + 85, bandX, barY);
+        ctx.stroke();
+        ctx.restore();
+      }
 
       // Mini spectroscope prism device
       ctx.save();
