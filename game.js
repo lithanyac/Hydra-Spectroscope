@@ -1168,6 +1168,58 @@
     ctx.restore();
   }
 
+  function drawComplexBraids() {
+    const extraBraids = [
+      { from: [260, 360], cp1: [420, 120], cp2: [680, 110], to: [980, 360], color: "#2dd4bf", active: isValveOpen("intake") && isValveOpen("north") },
+      { from: [260, 360], cp1: [420, 600], cp2: [680, 610], to: [980, 360], color: "#a78bfa", active: isValveOpen("intake") && isValveOpen("south") },
+      { from: [560, 190], cp1: [700, 260], cp2: [520, 460], to: [560, 530], color: "#38d9f5", active: isValveOpen("intake") && isValveOpen("north") && isValveOpen("south") },
+    ];
+
+    ctx.save();
+    ctx.lineCap = "round";
+    for (let i = 0; i < extraBraids.length; i += 1) {
+      const b = extraBraids[i];
+      ctx.beginPath();
+      ctx.moveTo(b.from[0], b.from[1]);
+      ctx.bezierCurveTo(b.cp1[0], b.cp1[1], b.cp2[0], b.cp2[1], b.to[0], b.to[1]);
+
+      // Outer stone rim
+      ctx.strokeStyle = "#163042";
+      ctx.lineWidth = 22;
+      ctx.stroke();
+
+      // Inner trough
+      ctx.strokeStyle = "#061624";
+      ctx.lineWidth = 14;
+      ctx.stroke();
+
+      // Flowing plasma/ion water stream
+      ctx.strokeStyle = b.color;
+      ctx.globalAlpha = b.active ? 0.52 : 0.12;
+      ctx.lineWidth = 8;
+      ctx.stroke();
+
+      if (b.active) {
+        ctx.save();
+        ctx.globalAlpha = 0.85;
+        ctx.strokeStyle = "#e0f7ff";
+        ctx.lineWidth = 2;
+        ctx.setLineDash([12, 18]);
+        ctx.lineDashOffset = -state.time * 115;
+        ctx.stroke();
+        ctx.restore();
+      }
+      ctx.globalAlpha = 1;
+    }
+
+    // Subtle Prism Labyrinth badge
+    ctx.fillStyle = "rgba(167, 139, 250, 0.85)";
+    ctx.font = "700 10px ui-monospace, Consolas, monospace";
+    ctx.textAlign = "left";
+    ctx.fillText(`LEVEL ${state.level.number} // COMPLEX BRAID LABYRINTH`, 40, 38);
+    ctx.restore();
+  }
+
   function drawSplitLaneSpectroscopes() {
     const laneAOn = isValveOpen("intake") && isValveOpen("north");
     const laneBOn = isValveOpen("intake") && isValveOpen("center");
@@ -1277,6 +1329,9 @@
     drawAqueductTerraces();
     drawHolographicRings(LOGICAL_WIDTH * 0.5, LOGICAL_HEIGHT * 0.5);
     drawBraidedAqueducts();
+    if (state.level.number >= 3) {
+      drawComplexBraids();
+    }
     drawSpectralWaves(state.level.number);
     drawConfluentSpectroscope();
     drawElementalValves();
