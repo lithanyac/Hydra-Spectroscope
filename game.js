@@ -167,31 +167,38 @@
     };
   }
 
-  function playMatchChime() {
+  function playFeedbackTone(kind) {
     try {
       const AudioCtx = window.AudioContext || window.webkitAudioContext;
       if (!AudioCtx) return;
       const ac = new AudioCtx();
       const now = ac.currentTime;
-      [523.25, 659.25, 783.99].forEach((freq, idx) => {
+      const freqs = kind === "correct" ? [523.25, 659.25, 783.99] : [220, 185];
+      freqs.forEach((freq, idx) => {
         const osc = ac.createOscillator();
         const gain = ac.createGain();
-        osc.type = "sine";
+        osc.type = kind === "correct" ? "sine" : "triangle";
         osc.frequency.setValueAtTime(freq, now + idx * 0.08);
         gain.gain.setValueAtTime(0.001, now + idx * 0.08);
-        gain.gain.exponentialRampToValueAtTime(0.08, now + idx * 0.08 + 0.03);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.08 + 0.35);
+        gain.gain.exponentialRampToValueAtTime(kind === "correct" ? 0.08 : 0.05, now + idx * 0.08 + 0.025);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.08 + 0.3);
         osc.connect(gain);
         gain.connect(ac.destination);
         osc.start(now + idx * 0.08);
-        osc.stop(now + idx * 0.08 + 0.38);
+        osc.stop(now + idx * 0.08 + 0.32);
       });
     } catch (_err) {
       // Ignore audio errors if blocked by browser autoplay policy.
     }
   }
 
-  function checkExactMatch() {
+  function showFeedback(text, kind) {
+    state.feedbackText = text;
+    state.feedbackKind = kind; // "correct" | "incorrect"
+    state.feedbackTimer = 2.1;
+  }
+
+  function checkExactMatch(toggledValve) {
     const status = getLockMatchStatus();
     if (status.exactMatch && !state.matchAwarded) {
       state.matchAwarded = true;
@@ -200,10 +207,18 @@
       if (hudScore) {
         hudScore.textContent = String(state.score);
       }
-      overlayHint.textContent = `EXACT MATCH! +${100 * state.level.number} pts — ${status.recipe.label} lock engaged`;
-      playMatchChime();
+      const msg = `CORRECT MATCH  +${100 * state.level.number} PTS`;
+      overlayHint.textContent = `${msg} — ${status.recipe.label} lock engaged`;
+      showFeedback(msg, "correct");
+      playFeedbackTone("correct");
     } else if (!status.exactMatch) {
       state.matchAwarded = false;
+      if (toggledValve && status.extras.includes(toggledValve.id) && toggledValve.open) {
+        const msg = `INCORRECT BAND — CLOSE ${toggledValve.label}`;
+        overlayHint.textContent = msg;
+        showFeedback(msg, "incorrect");
+        playFeedbackTone("incorrect");
+      }
     }
   }
 
@@ -241,6 +256,9 @@
     score: 0,
     matchAwarded: false,
     matchFlash: 0,
+    feedbackText: "",
+    feedbackKind: "correct",
+    feedbackTimer: 0,
     pointer: {
       active: false,
       x: LOGICAL_WIDTH / 2,
@@ -363,7 +381,7 @@
           v.open = !v.open;
           hudWavelength.textContent = v.wavelength;
           overlayHint.textContent = `${v.element} valve (${v.label}) ${v.open ? "OPEN" : "CLOSED"} — ${v.wavelength}`;
-          checkExactMatch();
+          checkExactMatch(v);
           return;
         }
       }
@@ -897,6 +915,47 @@
       ctx.fillStyle = matched ? "#e6f7fc" : "rgba(148, 163, 184, 0.65)";
       ctx.font = "500 9.5px ui-monospace, Consolas, monospace";
       ctx.fillText(matched ? "LOCKED" : `${spec.lines[0]}nm`, cx + cardW * 0.5, cy + 40);
+
+      // Phase 7: Glowing connector line linking active light band to its elemental lock card
+      if (matched) {
+        const bandX = barX + ((spec.lines[0] - 380) / 320) * barW;
+        const startX = cx + cardW * 0.5;
+        const startY = cy + 2;
+        ctx.save();
+        ctx.strokeStyle = spec.color;
+        ctx.globalAlpha = 0.42;
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(startX, startY);
+        ctx.quadraticCurveTo((startX + bandX) * 0.5, 530, bandX, barY + barH);
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+
+    // Phase 7: On-canvas Correct / Incorrect feedback toast banner
+    if (state.feedbackTimer > 0 && state.feedbackText) {
+      const alpha = Math.min(1, state.feedbackTimer * 1.4);
+      const isCorrect = state.feedbackKind === "correct";
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      const bw = 360;
+      const bh = 40;
+      const bx = (LOGICAL_WIDTH - bw) * 0.5;
+      const by = 30;
+      ctx.fillStyle = isCorrect ? "rgba(6, 78, 59, 0.92)" : "rgba(120, 53, 15, 0.92)";
+      ctx.strokeStyle = isCorrect ? "#2dd4bf" : "#fbbf24";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(bx, by, bw, bh, 999);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = isCorrect ? "#d1fae5" : "#fef3c7";
+      ctx.font = "700 13px ui-monospace, Consolas, monospace";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(state.feedbackText, LOGICAL_WIDTH * 0.5, by + bh * 0.5 + 0.5);
+      ctx.restore();
     }
 
     // Active element light-colour legend pills
@@ -995,6 +1054,9 @@
     updateParticles(dt);
     if (state.matchFlash > 0) {
       state.matchFlash = Math.max(0, state.matchFlash - dt);
+    }
+    if (state.feedbackTimer > 0) {
+      state.feedbackTimer = Math.max(0, state.feedbackTimer - dt);
     }
     drawBackground();
     drawPlayfieldFrame();
