@@ -5,122 +5,162 @@
   const canvas = document.getElementById("game-canvas");
   const ctx = canvas.getContext("2d");
 
-  const hudLevel = document.getElementById("hud-level");
   const hudFps = document.getElementById("hud-fps");
   const hudWavelength = document.getElementById("hud-wavelength");
   const viewportInfo = document.getElementById("viewport-info");
-  const overlayHint = document.getElementById("overlay-hint");
   const canvasOverlay = document.getElementById("canvas-overlay");
+  const overlayHint = document.getElementById("overlay-hint");
 
-  const screenTitle = document.getElementById("screen-title");
-  const screenInstructions = document.getElementById("screen-instructions");
-  const screenLevels = document.getElementById("screen-levels");
-  const titleSelectedLevel = document.getElementById("title-selected-level");
+  const titleScreen = document.getElementById("title-screen");
+  const panelInstructions = document.getElementById("panel-instructions");
+  const panelLevels = document.getElementById("panel-levels");
+  const selectedLevelLabel = document.getElementById("selected-level-label");
 
   const btnStart = document.getElementById("btn-start");
-  const btnInstructions = document.getElementById("btn-instructions");
   const btnLevels = document.getElementById("btn-levels");
+  const btnInstructions = document.getElementById("btn-instructions");
   const btnCloseInstructions = document.getElementById("btn-close-instructions");
-  const btnInstructionsBack = document.getElementById("btn-instructions-back");
-  const btnInstructionsStart = document.getElementById("btn-instructions-start");
   const btnCloseLevels = document.getElementById("btn-close-levels");
-  const btnLevelsBack = document.getElementById("btn-levels-back");
-  const btnLevelsStart = document.getElementById("btn-levels-start");
-  const levelCards = Array.from(document.querySelectorAll(".level-card"));
-
   const btnMenu = document.getElementById("btn-menu");
   const btnToggleGrid = document.getElementById("btn-toggle-grid");
   const btnReset = document.getElementById("btn-reset");
+  const levelCards = Array.from(document.querySelectorAll(".level-card"));
 
   if (!ctx || !stageContainer) {
     return;
   }
 
+  // Logical reference frame scaled cleanly inside any viewport size.
   const LOGICAL_WIDTH = 1280;
   const LOGICAL_HEIGHT = 720;
 
-  const LEVELS = {
-    1: { code: "01", name: "Shallow Reef", minNm: 380, maxNm: 520, depth: "50 m", accent: "#38d9f5" },
-    2: { code: "02", name: "Thermocline", minNm: 450, maxNm: 610, depth: "320 m", accent: "#2dd4bf" },
-    3: { code: "03", name: "Abyssal Trench", minNm: 520, maxNm: 680, depth: "2,400 m", accent: "#818cf8" },
-    4: { code: "04", name: "Hadal Core", minNm: 380, maxNm: 700, depth: "8,900 m", accent: "#f472b6" },
+  // Elemental stopcock (valve) nodes controlling braided delta aqueduct channels.
+  const elementalValves = [
+    {
+      id: "intake",
+      label: "H2O",
+      element: "Hydro",
+      x: 260,
+      y: 360,
+      radius: 26,
+      color: "#38d9f5",
+      wavelength: "486 nm",
+      open: true,
+    },
+    {
+      id: "north",
+      label: "ION",
+      element: "Ion",
+      x: 560,
+      y: 190,
+      radius: 24,
+      color: "#2dd4bf",
+      wavelength: "532 nm",
+      open: true,
+    },
+    {
+      id: "center",
+      label: "THM",
+      element: "Thermal",
+      x: 640,
+      y: 360,
+      radius: 24,
+      color: "#facc15",
+      wavelength: "589 nm",
+      open: true,
+    },
+    {
+      id: "south",
+      label: "PLS",
+      element: "Plasma",
+      x: 560,
+      y: 530,
+      radius: 24,
+      color: "#a78bfa",
+      wavelength: "434 nm",
+      open: false,
+    },
+    {
+      id: "east",
+      label: "OUT",
+      element: "Delta",
+      x: 980,
+      y: 360,
+      radius: 26,
+      color: "#38bdf8",
+      wavelength: "496 nm",
+      open: true,
+    },
+  ];
+
+  // Braided delta aqueduct channel paths (cubic Bezier curves).
+  const aqueductChannels = [
+    // Main intake
+    { from: [60, 360], cp1: [120, 360], cp2: [180, 360], to: [260, 360], width: 46, color: "#38d9f5", valves: ["intake"], speed: 95 },
+    // Braid split from intake -> north / center / south
+    { from: [260, 360], cp1: [340, 260], cp2: [430, 190], to: [560, 190], width: 34, color: "#2dd4bf", valves: ["intake"], speed: 80 },
+    { from: [260, 360], cp1: [380, 390], cp2: [500, 330], to: [640, 360], width: 38, color: "#facc15", valves: ["intake"], speed: 90 },
+    { from: [260, 360], cp1: [340, 460], cp2: [430, 530], to: [560, 530], width: 34, color: "#a78bfa", valves: ["intake"], speed: 78 },
+    // Cross-braids connecting channels
+    { from: [560, 190], cp1: [600, 245], cp2: [610, 310], to: [640, 360], width: 24, color: "#2dd4bf", valves: ["intake", "north"], speed: 72 },
+    { from: [560, 530], cp1: [600, 475], cp2: [610, 410], to: [640, 360], width: 24, color: "#a78bfa", valves: ["intake", "south"], speed: 72 },
+    // Eastbound braided convergence -> delta outlet basin
+    { from: [560, 190], cp1: [720, 150], cp2: [860, 240], to: [980, 360], width: 34, color: "#2dd4bf", valves: ["intake", "north"], speed: 86 },
+    { from: [640, 360], cp1: [760, 395], cp2: [870, 325], to: [980, 360], width: 38, color: "#facc15", valves: ["intake", "center"], speed: 94 },
+    { from: [560, 530], cp1: [720, 570], cp2: [860, 480], to: [980, 360], width: 34, color: "#a78bfa", valves: ["intake", "south"], speed: 82 },
+    // Final delta outflow branches
+    { from: [980, 360], cp1: [1080, 300], cp2: [1150, 235], to: [1225, 220], width: 30, color: "#38d9f5", valves: ["east"], speed: 92 },
+    { from: [980, 360], cp1: [1080, 360], cp2: [1150, 360], to: [1225, 360], width: 42, color: "#38bdf8", valves: ["east"], speed: 105 },
+    { from: [980, 360], cp1: [1080, 420], cp2: [1150, 485], to: [1225, 500], width: 30, color: "#2dd4bf", valves: ["east"], speed: 88 },
+  ];
+
+  // Elemental spectral signatures: light colours and characteristic absorption lines (nm).
+  const ELEMENT_SPECTRA = {
+    intake: { name: "Hydro", label: "H2O", color: "#38d9f5", lines: [486, 656] },
+    north:  { name: "Ion",     label: "ION", color: "#2dd4bf", lines: [468, 532] },
+    center: { name: "Thermal", label: "THM", color: "#facc15", lines: [589, 612] },
+    south:  { name: "Plasma",  label: "PLS", color: "#a78bfa", lines: [405, 434] },
   };
 
-  // Ambient bioluminescent particles drifting through the aqueduct basin.
-  const PARTICLE_COUNT = 54;
-  const particles = Array.from({ length: PARTICLE_COUNT }, (_, i) => ({
-    x: ((i * 197.3) % LOGICAL_WIDTH),
-    y: ((i * 113.7) % LOGICAL_HEIGHT),
-    radius: 1.2 + (i % 4) * 0.75,
-    speedY: 12 + (i % 5) * 6.5,
-    drift: 0.4 + (i % 3) * 0.35,
-    phase: i * 0.8,
-    alpha: 0.16 + (i % 5) * 0.09,
+  function isValveOpen(id) {
+    const v = elementalValves.find((item) => item.id === id);
+    return Boolean(v && v.open);
+  }
+
+  function isChannelFlowing(channel) {
+    return channel.valves.every(isValveOpen);
+  }
+
+  function getActiveElements() {
+    if (!isValveOpen("intake")) {
+      return [];
+    }
+    const active = [ELEMENT_SPECTRA.intake];
+    if (isValveOpen("north")) active.push(ELEMENT_SPECTRA.north);
+    if (isValveOpen("center")) active.push(ELEMENT_SPECTRA.center);
+    if (isValveOpen("south")) active.push(ELEMENT_SPECTRA.south);
+    return active;
+  }
+
+  // Bioluminescent particles drifting through the futuristic background.
+  const PARTICLE_COUNT = 42;
+  const particles = Array.from({ length: PARTICLE_COUNT }, () => ({
+    x: Math.random() * LOGICAL_WIDTH,
+    y: Math.random() * LOGICAL_HEIGHT,
+    r: 1 + Math.random() * 2.4,
+    speed: 14 + Math.random() * 34,
+    alpha: 0.25 + Math.random() * 0.55,
+    phase: Math.random() * Math.PI * 2,
+    hue: Math.random() > 0.35 ? 190 : 168,
   }));
-
-  // Braided delta aqueduct channels defined as cubic Bezier splines across the 1280x720 basin.
-  const AQUEDUCT_CHANNELS = [
-    // Upper outer distributary
-    { p0: [-20, 340], p1: [240, 290], p2: [430, 110], p3: [740, 130], width: 54, speed: 0.24, flowOffset: 0.0 },
-    { p0: [740, 130], p1: [940, 145], p2: [1080, 95], p3: [1300, 120], width: 48, speed: 0.26, flowOffset: 0.35 },
-    // Upper-mid braided channel
-    { p0: [120, 345], p1: [330, 240], p2: [520, 275], p3: [780, 225], width: 46, speed: 0.28, flowOffset: 0.18 },
-    { p0: [780, 225], p1: [960, 190], p2: [1090, 255], p3: [1300, 240], width: 44, speed: 0.27, flowOffset: 0.52 },
-    // Primary central spillway channel
-    { p0: [-20, 360], p1: [280, 355], p2: [560, 380], p3: [860, 355], width: 70, speed: 0.32, flowOffset: 0.08 },
-    { p0: [860, 355], p1: [1020, 340], p2: [1130, 365], p3: [1300, 360], width: 64, speed: 0.33, flowOffset: 0.41 },
-    // Lower-mid braided channel
-    { p0: [120, 375], p1: [350, 485], p2: [540, 445], p3: [800, 495], width: 48, speed: 0.27, flowOffset: 0.62 },
-    { p0: [800, 495], p1: [980, 530], p2: [1110, 465], p3: [1300, 485], width: 44, speed: 0.26, flowOffset: 0.84 },
-    // Lower outer distributary
-    { p0: [-20, 380], p1: [250, 435], p2: [430, 610], p3: [730, 595], width: 52, speed: 0.23, flowOffset: 0.29 },
-    { p0: [730, 595], p1: [950, 580], p2: [1090, 625], p3: [1300, 600], width: 48, speed: 0.25, flowOffset: 0.71 },
-    // Cross-braid feeder links connecting adjacent channels
-    { p0: [355, 250], p1: [420, 295], p2: [460, 330], p3: [520, 365], width: 28, speed: 0.29, flowOffset: 0.45 },
-    { p0: [380, 470], p1: [445, 425], p2: [495, 395], p3: [565, 375], width: 28, speed: 0.28, flowOffset: 0.12 },
-    { p0: [690, 138], p1: [725, 175], p2: [740, 200], p3: [770, 224], width: 26, speed: 0.3, flowOffset: 0.78 },
-    { p0: [745, 232], p1: [790, 280], p2: [820, 315], p3: [855, 355], width: 30, speed: 0.31, flowOffset: 0.33 },
-    { p0: [765, 495], p1: [805, 445], p2: [830, 400], p3: [860, 358], width: 30, speed: 0.3, flowOffset: 0.57 },
-    { p0: [695, 592], p1: [735, 550], p2: [760, 525], p3: [795, 496], width: 26, speed: 0.29, flowOffset: 0.91 },
-    { p0: [985, 195], p1: [1015, 270], p2: [1025, 315], p3: [1045, 345], width: 24, speed: 0.32, flowOffset: 0.22 },
-    { p0: [995, 520], p1: [1025, 445], p2: [1035, 405], p3: [1055, 355], width: 24, speed: 0.31, flowOffset: 0.66 },
-  ];
-
-  // Sculpted silt bars / raised masonry islands sitting between the braided channels.
-  const DELTA_ISLANDS = [
-    { x: 525, y: 185, rx: 108, ry: 32, rot: -0.14 },
-    { x: 645, y: 295, rx: 95, ry: 28, rot: 0.08 },
-    { x: 545, y: 535, rx: 112, ry: 34, rot: 0.13 },
-    { x: 665, y: 428, rx: 96, ry: 26, rot: -0.09 },
-    { x: 935, y: 278, rx: 66, ry: 22, rot: 0.06 },
-    { x: 940, y: 432, rx: 68, ry: 23, rot: -0.07 },
-    { x: 1135, y: 182, rx: 72, ry: 24, rot: -0.04 },
-    { x: 1140, y: 540, rx: 74, ry: 24, rot: 0.05 },
-    { x: 255, y: 195, rx: 74, ry: 24, rot: -0.22 },
-    { x: 260, y: 525, rx: 76, ry: 24, rot: 0.21 },
-  ];
-
-  // Optical sluice / flow gauge beacons positioned at major branch junctions.
-  const SLUICE_NODES = [
-    { x: 120, y: 360, label: "IN-01" },
-    { x: 740, y: 130, label: "N-1" },
-    { x: 780, y: 225, label: "N-2" },
-    { x: 860, y: 355, label: "CORE" },
-    { x: 800, y: 495, label: "S-2" },
-    { x: 730, y: 595, label: "S-1" },
-    { x: 1045, y: 350, label: "OUT" },
-  ];
-
-  // Cross-aqueduct bridge spans anchoring the architectural depth.
-  const AQUEDUCT_BRIDGES = [
-    { x: 300, width: 22 },
-    { x: 620, width: 26 },
-    { x: 1075, width: 20 },
-  ];
 
   const state = {
     screen: "title", // "title" | "instructions" | "levels" | "playing"
-    selectedLevel: 1,
+    level: {
+      number: 1,
+      name: "Surface Refraction",
+      wavelength: "486 nm",
+    },
     width: 0,
     height: 0,
     dpr: 1,
@@ -140,49 +180,16 @@
 
   function setScreen(nextScreen) {
     state.screen = nextScreen;
+    titleScreen.hidden = nextScreen !== "title";
+    panelInstructions.hidden = nextScreen !== "instructions";
+    panelLevels.hidden = nextScreen !== "levels";
+    canvasOverlay.hidden = nextScreen !== "playing";
+    btnMenu.hidden = nextScreen !== "playing";
 
-    const screens = {
-      title: screenTitle,
-      instructions: screenInstructions,
-      levels: screenLevels,
-    };
-
-    Object.entries(screens).forEach(([key, el]) => {
-      if (!el) return;
-      const active = key === nextScreen;
-      if (active) {
-        el.hidden = false;
-        requestAnimationFrame(() => el.classList.add("is-active"));
-      } else {
-        el.classList.remove("is-active");
-        el.hidden = true;
-      }
-    });
-
-    const isPlaying = nextScreen === "playing";
-    canvasOverlay.hidden = !isPlaying;
-    btnMenu.hidden = !isPlaying;
-
-    if (isPlaying) {
-      const lvl = LEVELS[state.selectedLevel];
-      overlayHint.textContent = `Level ${lvl.code} · ${lvl.name} (${lvl.minNm}–${lvl.maxNm} nm) — move pointer or tap to scan`;
-      hudWavelength.textContent = `${Math.round((lvl.minNm + lvl.maxNm) * 0.5)} nm`;
+    if (nextScreen === "playing") {
+      hudWavelength.textContent = state.level.wavelength;
+      overlayHint.textContent = `Level ${state.level.number}: ${state.level.name} — click elemental valves to toggle water paths`;
     }
-  }
-
-  function selectLevel(levelId) {
-    const id = LEVELS[levelId] ? levelId : 1;
-    state.selectedLevel = id;
-    const lvl = LEVELS[id];
-
-    hudLevel.textContent = lvl.code;
-    titleSelectedLevel.textContent = `Selected: Level ${lvl.code} — ${lvl.name} (${lvl.minNm}–${lvl.maxNm} nm)`;
-
-    levelCards.forEach((card) => {
-      const active = Number(card.dataset.level) === id;
-      card.classList.toggle("is-selected", active);
-      card.setAttribute("aria-checked", String(active));
-    });
   }
 
   function resizeCanvas() {
@@ -228,56 +235,66 @@
       window.addEventListener("resize", resizeCanvas);
     }
 
-    canvas.addEventListener("pointermove", (e) => {
-      const pos = clientToLogical(e.clientX, e.clientY);
-      state.pointer.x = pos.x;
-      state.pointer.y = pos.y;
-      state.pointer.active = true;
-
-      if (state.screen === "playing") {
-        const lvl = LEVELS[state.selectedLevel];
-        const nm = Math.round(lvl.minNm + (pos.x / LOGICAL_WIDTH) * (lvl.maxNm - lvl.minNm));
-        hudWavelength.textContent = `${nm} nm`;
-        overlayHint.textContent = `Level ${lvl.code} · (${Math.round(pos.x)}, ${Math.round(pos.y)}) · ${nm} nm`;
-      }
-    });
-
-    canvas.addEventListener("pointerdown", (e) => {
-      const pos = clientToLogical(e.clientX, e.clientY);
-      state.pointer.x = pos.x;
-      state.pointer.y = pos.y;
-      state.pointer.active = true;
-    });
-
-    canvas.addEventListener("pointerleave", () => {
-      state.pointer.active = false;
-    });
-
-    // Title menu & modal navigation
     btnStart.addEventListener("click", () => setScreen("playing"));
     btnInstructions.addEventListener("click", () => setScreen("instructions"));
     btnLevels.addEventListener("click", () => setScreen("levels"));
-
     btnCloseInstructions.addEventListener("click", () => setScreen("title"));
-    btnInstructionsBack.addEventListener("click", () => setScreen("title"));
-    btnInstructionsStart.addEventListener("click", () => setScreen("playing"));
-
     btnCloseLevels.addEventListener("click", () => setScreen("title"));
-    btnLevelsBack.addEventListener("click", () => setScreen("title"));
-    btnLevelsStart.addEventListener("click", () => setScreen("playing"));
-
     btnMenu.addEventListener("click", () => setScreen("title"));
 
     levelCards.forEach((card) => {
       card.addEventListener("click", () => {
-        selectLevel(Number(card.dataset.level));
+        levelCards.forEach((c) => c.classList.remove("is-selected"));
+        card.classList.add("is-selected");
+
+        state.level = {
+          number: Number(card.dataset.level) || 1,
+          name: card.dataset.name || "Surface Refraction",
+          wavelength: card.dataset.wavelength || "486 nm",
+        };
+        selectedLevelLabel.textContent = `Level ${state.level.number} — ${state.level.name}`;
+        hudWavelength.textContent = state.level.wavelength;
+        setScreen("title");
       });
     });
 
-    window.addEventListener("keydown", (e) => {
-      if (e.key === "Escape" && state.screen !== "title") {
-        setScreen("title");
+    canvas.addEventListener("pointermove", (e) => {
+      if (state.screen !== "playing") {
+        return;
       }
+      const pos = clientToLogical(e.clientX, e.clientY);
+      state.pointer.x = pos.x;
+      state.pointer.y = pos.y;
+      state.pointer.active = true;
+      const nm = Math.round(380 + (pos.x / LOGICAL_WIDTH) * 320);
+      hudWavelength.textContent = `${nm} nm`;
+      overlayHint.textContent = `Logical (${Math.round(pos.x)}, ${Math.round(pos.y)}) · ${nm} nm`;
+    });
+
+    canvas.addEventListener("pointerdown", (e) => {
+      if (state.screen !== "playing") {
+        return;
+      }
+      const pos = clientToLogical(e.clientX, e.clientY);
+      state.pointer.x = pos.x;
+      state.pointer.y = pos.y;
+      state.pointer.active = true;
+
+      for (let i = 0; i < elementalValves.length; i += 1) {
+        const v = elementalValves[i];
+        const dx = pos.x - v.x;
+        const dy = pos.y - v.y;
+        if (dx * dx + dy * dy <= (v.radius + 8) * (v.radius + 8)) {
+          v.open = !v.open;
+          hudWavelength.textContent = v.wavelength;
+          overlayHint.textContent = `${v.element} valve (${v.label}) ${v.open ? "OPEN" : "CLOSED"} — ${v.wavelength}`;
+          return;
+        }
+      }
+    });
+
+    canvas.addEventListener("pointerleave", () => {
+      state.pointer.active = false;
     });
 
     btnToggleGrid.addEventListener("click", () => {
@@ -290,11 +307,7 @@
       state.pointer.x = LOGICAL_WIDTH / 2;
       state.pointer.y = LOGICAL_HEIGHT / 2;
       state.pointer.active = false;
-      const lvl = LEVELS[state.selectedLevel];
-      hudWavelength.textContent = `${Math.round((lvl.minNm + lvl.maxNm) * 0.5)} nm`;
-      if (state.screen === "playing") {
-        overlayHint.textContent = `Level ${lvl.code} · ${lvl.name} (${lvl.minNm}–${lvl.maxNm} nm) — move pointer or tap to scan`;
-      }
+      hudWavelength.textContent = state.level.wavelength;
       resizeCanvas();
     });
   }
@@ -302,98 +315,61 @@
   function updateParticles(dt) {
     for (let i = 0; i < particles.length; i += 1) {
       const p = particles[i];
-      p.y -= p.speedY * dt;
-      p.x += Math.sin(state.time * p.drift + p.phase) * 10 * dt;
+      p.y -= p.speed * dt;
+      p.x += Math.sin(state.time * 0.8 + p.phase) * 12 * dt;
       if (p.y < -10) {
         p.y = LOGICAL_HEIGHT + 10;
-        p.x = (p.x + LOGICAL_WIDTH) % LOGICAL_WIDTH;
+        p.x = Math.random() * LOGICAL_WIDTH;
       }
     }
   }
 
   function drawBackground() {
-    const grad = ctx.createLinearGradient(0, 0, 0, state.height);
-    grad.addColorStop(0, "#072036");
-    grad.addColorStop(0.45, "#041322");
-    grad.addColorStop(1, "#020810");
+    const grad = ctx.createRadialGradient(
+      state.width * 0.5,
+      state.height * 0.25,
+      state.width * 0.05,
+      state.width * 0.5,
+      state.height * 0.5,
+      Math.max(state.width, state.height) * 0.85
+    );
+    grad.addColorStop(0, "#0b3550");
+    grad.addColorStop(0.45, "#061b2d");
+    grad.addColorStop(1, "#020a12");
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, state.width, state.height);
-
-    // Subtle luminous nebula glow across the viewport.
-    const glow = ctx.createRadialGradient(
-      state.width * 0.5,
-      state.height * 0.42,
-      20,
-      state.width * 0.5,
-      state.height * 0.42,
-      Math.max(state.width, state.height) * 0.58
-    );
-    glow.addColorStop(0, "rgba(56, 217, 245, 0.16)");
-    glow.addColorStop(0.45, "rgba(45, 212, 191, 0.06)");
-    glow.addColorStop(1, "rgba(2, 8, 16, 0)");
-    ctx.fillStyle = glow;
-    ctx.fillRect(0, 0, state.width, state.height);
   }
 
-  function drawHorizonGrid() {
-    const horizonY = LOGICAL_HEIGHT * 0.58;
-    ctx.save();
-    ctx.strokeStyle = "rgba(56, 217, 245, 0.13)";
-    ctx.lineWidth = 1;
-
-    // Converging perspective rays.
-    const cx = LOGICAL_WIDTH * 0.5;
-    for (let i = -8; i <= 8; i += 1) {
-      ctx.beginPath();
-      ctx.moveTo(cx + i * 36, horizonY);
-      ctx.lineTo(cx + i * 190, LOGICAL_HEIGHT);
-      ctx.stroke();
-    }
-
-    // Animated horizontal depth lines.
-    const offset = (state.time * 0.35) % 1;
-    for (let i = 0; i < 9; i += 1) {
-      const t = (i + offset) / 9;
-      const y = horizonY + Math.pow(t, 2.2) * (LOGICAL_HEIGHT - horizonY);
-      ctx.strokeStyle = `rgba(56, 217, 245, ${0.04 + t * 0.16})`;
-      ctx.beginPath();
-      ctx.moveTo(0, y);
-      ctx.lineTo(LOGICAL_WIDTH, y);
-      ctx.stroke();
-    }
-    ctx.restore();
-  }
-
-  function drawOpticalRings() {
-    const cx = LOGICAL_WIDTH * 0.5;
-    const cy = LOGICAL_HEIGHT * 0.5;
-
+  function drawHolographicRings(cx, cy) {
     ctx.save();
     ctx.translate(cx, cy);
 
-    // Outer dashed rotating ring.
+    // Outer rotating dashed ring.
     ctx.save();
-    ctx.rotate(state.time * 0.08);
-    ctx.strokeStyle = "rgba(56, 217, 245, 0.16)";
-    ctx.lineWidth = 1.5;
-    ctx.setLineDash([12, 18]);
+    ctx.rotate(state.time * 0.12);
+    ctx.strokeStyle = "rgba(56, 217, 245, 0.22)";
+    ctx.lineWidth = 2;
+    ctx.setLineDash([14, 10]);
     ctx.beginPath();
-    ctx.arc(0, 0, 290, 0, Math.PI * 2);
+    ctx.arc(0, 0, 260, 0, Math.PI * 2);
     ctx.stroke();
     ctx.restore();
 
-    // Inner counter-rotating arc ticks.
+    // Inner counter-rotating ring with tick marks.
     ctx.save();
-    ctx.rotate(-state.time * 0.14);
+    ctx.rotate(-state.time * 0.18);
     ctx.strokeStyle = "rgba(45, 212, 191, 0.2)";
-    ctx.lineWidth = 2;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.arc(0, 0, 195, 0, Math.PI * 2);
+    ctx.stroke();
+
     for (let i = 0; i < 24; i += 1) {
-      const angle = (i / 24) * Math.PI * 2;
-      const r1 = i % 3 === 0 ? 215 : 226;
-      const r2 = 240;
+      const a = (i / 24) * Math.PI * 2;
+      const inner = i % 3 === 0 ? 182 : 188;
       ctx.beginPath();
-      ctx.moveTo(Math.cos(angle) * r1, Math.sin(angle) * r1);
-      ctx.lineTo(Math.cos(angle) * r2, Math.sin(angle) * r2);
+      ctx.moveTo(Math.cos(a) * inner, Math.sin(a) * inner);
+      ctx.lineTo(Math.cos(a) * 195, Math.sin(a) * 195);
       ctx.stroke();
     }
     ctx.restore();
@@ -401,34 +377,28 @@
     ctx.restore();
   }
 
-  function drawSpectralWaves() {
-    const midY = LOGICAL_HEIGHT * 0.5;
-
+  function drawSpectralWaves(levelFactor) {
     const waveGrad = ctx.createLinearGradient(0, 0, LOGICAL_WIDTH, 0);
-    waveGrad.addColorStop(0, "rgba(129, 140, 248, 0.85)");
-    waveGrad.addColorStop(0.28, "rgba(56, 217, 245, 0.92)");
-    waveGrad.addColorStop(0.55, "rgba(45, 212, 191, 0.9)");
-    waveGrad.addColorStop(0.8, "rgba(250, 204, 21, 0.72)");
-    waveGrad.addColorStop(1, "rgba(244, 114, 182, 0.82)");
+    waveGrad.addColorStop(0, "#6366f1");
+    waveGrad.addColorStop(0.28, "#38bdf8");
+    waveGrad.addColorStop(0.54, "#2dd4bf");
+    waveGrad.addColorStop(0.8, "#facc15");
+    waveGrad.addColorStop(1, "#f43f5e");
 
-    const layers = [
-      { amp1: 38, amp2: 18, speed: 1.8, width: 3.2, alpha: 0.9, yOffset: 0 },
-      { amp1: 24, amp2: 14, speed: -1.3, width: 1.8, alpha: 0.48, yOffset: 16 },
-      { amp1: 52, amp2: 12, speed: 0.9, width: 1.2, alpha: 0.28, yOffset: -20 },
-    ];
-
-    layers.forEach((layer) => {
+    const midY = LOGICAL_HEIGHT * 0.5;
+    for (let layer = 0; layer < 3; layer += 1) {
       ctx.save();
-      ctx.globalAlpha = layer.alpha;
       ctx.strokeStyle = waveGrad;
-      ctx.lineWidth = layer.width;
+      ctx.globalAlpha = layer === 0 ? 0.8 : 0.26;
+      ctx.lineWidth = layer === 0 ? 3 : 2;
       ctx.beginPath();
+      const speed = (1.6 + layer * 0.55) * (0.85 + levelFactor * 0.2);
+      const amp = 28 + layer * 18;
       for (let x = 0; x <= LOGICAL_WIDTH; x += 8) {
         const y =
           midY +
-          layer.yOffset +
-          Math.sin(x * 0.011 + state.time * layer.speed) * layer.amp1 +
-          Math.cos(x * 0.0045 - state.time * (layer.speed * 0.6)) * layer.amp2;
+          Math.sin(x * (0.01 + layer * 0.002) + state.time * speed) * amp +
+          Math.cos(x * 0.0045 - state.time * (0.8 + layer * 0.25)) * 18;
         if (x === 0) {
           ctx.moveTo(x, y);
         } else {
@@ -437,255 +407,332 @@
       }
       ctx.stroke();
       ctx.restore();
-    });
+    }
   }
 
   function drawParticles() {
-    ctx.save();
     for (let i = 0; i < particles.length; i += 1) {
       const p = particles[i];
-      ctx.fillStyle = i % 3 === 0
-        ? `rgba(45, 212, 191, ${p.alpha})`
-        : `rgba(56, 217, 245, ${p.alpha})`;
+      ctx.fillStyle = `hsla(${p.hue}, 90%, 72%, ${p.alpha})`;
       ctx.beginPath();
-      ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+      ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
       ctx.fill();
     }
-    ctx.restore();
   }
 
-  function traceChannel(ch) {
-    ctx.beginPath();
-    ctx.moveTo(ch.p0[0], ch.p0[1]);
-    ctx.bezierCurveTo(ch.p1[0], ch.p1[1], ch.p2[0], ch.p2[1], ch.p3[0], ch.p3[1]);
-  }
-
-  function sampleBezier(ch, t) {
-    const u = 1 - t;
-    const tt = t * t;
-    const uu = u * u;
-    const uuu = uu * u;
-    const ttt = tt * t;
-    return {
-      x: uuu * ch.p0[0] + 3 * uu * t * ch.p1[0] + 3 * u * tt * ch.p2[0] + ttt * ch.p3[0],
-      y: uuu * ch.p0[1] + 3 * uu * t * ch.p1[1] + 3 * u * tt * ch.p2[1] + ttt * ch.p3[1],
-    };
-  }
-
-  function drawAqueductBasinTerrain() {
-    // Stepped stone/composite basin shading with subtle topographic contours.
-    const basinGrad = ctx.createLinearGradient(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
-    basinGrad.addColorStop(0, "rgba(10, 26, 38, 0.92)");
-    basinGrad.addColorStop(0.5, "rgba(6, 19, 30, 0.88)");
-    basinGrad.addColorStop(1, "rgba(4, 14, 24, 0.94)");
-    ctx.fillStyle = basinGrad;
-    ctx.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
-
-    // Subtle elevation terraces echoing the delta fan.
+  function drawAqueductTerraces() {
     ctx.save();
-    for (let i = 0; i < 4; i += 1) {
-      const r = 210 + i * 165;
-      ctx.strokeStyle = `rgba(56, 217, 245, ${0.055 - i * 0.01})`;
-      ctx.lineWidth = 1.5;
+    // Carved basalt terrace contours for the 2D game background.
+    ctx.strokeStyle = "rgba(72, 138, 172, 0.12)";
+    ctx.lineWidth = 2;
+    const contours = [
+      { y: 120, amp: 24, freq: 0.0045 },
+      { y: 265, amp: 18, freq: 0.0055 },
+      { y: 455, amp: 18, freq: 0.0055 },
+      { y: 600, amp: 24, freq: 0.0045 },
+    ];
+    for (let i = 0; i < contours.length; i += 1) {
+      const c = contours[i];
       ctx.beginPath();
-      ctx.ellipse(110, LOGICAL_HEIGHT * 0.5, r * 1.65, r * 0.72, 0, -Math.PI * 0.5, Math.PI * 0.5);
+      for (let x = 0; x <= LOGICAL_WIDTH; x += 24) {
+        const y = c.y + Math.sin(x * c.freq + i * 1.4) * c.amp;
+        if (x === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
       ctx.stroke();
     }
+
+    // Intake & delta basin arches
+    ctx.fillStyle = "rgba(11, 44, 66, 0.65)";
+    ctx.strokeStyle = "rgba(110, 198, 224, 0.25)";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(60, 360, 44, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.arc(1225, 220, 26, 0, Math.PI * 2);
+    ctx.arc(1225, 360, 36, 0, Math.PI * 2);
+    ctx.arc(1225, 500, 26, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
     ctx.restore();
   }
 
-  function drawBraidedAqueduct() {
-    const lvl = LEVELS[state.selectedLevel];
-    const accent = lvl.accent;
+  function traceChannelPath(ch) {
+    ctx.beginPath();
+    ctx.moveTo(ch.from[0], ch.from[1]);
+    ctx.bezierCurveTo(ch.cp1[0], ch.cp1[1], ch.cp2[0], ch.cp2[1], ch.to[0], ch.to[1]);
+  }
 
+  function drawBraidedAqueducts() {
     ctx.save();
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
 
-    // 1. Outer masonry parapet / drop rim around every braided channel.
-    for (let i = 0; i < AQUEDUCT_CHANNELS.length; i += 1) {
-      const ch = AQUEDUCT_CHANNELS[i];
-      traceChannel(ch);
-      ctx.strokeStyle = "rgba(1, 7, 14, 0.9)";
-      ctx.lineWidth = ch.width + 22;
+    // Pass 1: Stone outer banks
+    for (let i = 0; i < aqueductChannels.length; i += 1) {
+      const ch = aqueductChannels[i];
+      traceChannelPath(ch);
+      ctx.strokeStyle = "#173042";
+      ctx.lineWidth = ch.width + 16;
       ctx.stroke();
 
-      traceChannel(ch);
-      ctx.strokeStyle = "rgba(46, 98, 122, 0.42)";
+      traceChannelPath(ch);
+      ctx.strokeStyle = "rgba(148, 210, 230, 0.2)";
       ctx.lineWidth = ch.width + 12;
       ctx.stroke();
+    }
 
-      traceChannel(ch);
-      ctx.strokeStyle = "rgba(11, 44, 62, 0.95)";
-      ctx.lineWidth = ch.width + 4;
+    // Pass 2: Recessed dark aqueduct trough
+    for (let i = 0; i < aqueductChannels.length; i += 1) {
+      const ch = aqueductChannels[i];
+      traceChannelPath(ch);
+      ctx.strokeStyle = "#061624";
+      ctx.lineWidth = ch.width;
       ctx.stroke();
     }
 
-    // 2. Deep channel water bed.
-    for (let i = 0; i < AQUEDUCT_CHANNELS.length; i += 1) {
-      const ch = AQUEDUCT_CHANNELS[i];
-      traceChannel(ch);
-      ctx.strokeStyle = "rgba(10, 62, 86, 0.9)";
-      ctx.lineWidth = ch.width - 2;
+    // Pass 3: Flowing elemental water paths
+    for (let i = 0; i < aqueductChannels.length; i += 1) {
+      const ch = aqueductChannels[i];
+      const flowing = isChannelFlowing(ch);
+
+      traceChannelPath(ch);
+      ctx.strokeStyle = ch.color;
+      ctx.globalAlpha = flowing ? 0.34 : 0.08;
+      ctx.lineWidth = ch.width - 8;
       ctx.stroke();
 
-      // Inner luminous flow core.
-      traceChannel(ch);
-      ctx.strokeStyle = "rgba(38, 158, 186, 0.34)";
-      ctx.lineWidth = ch.width * 0.62;
-      ctx.stroke();
-    }
-
-    // 3. Upstream intake spillway reservoir (left edge).
-    const intakeGrad = ctx.createRadialGradient(55, 360, 12, 85, 360, 150);
-    intakeGrad.addColorStop(0, "rgba(56, 217, 245, 0.48)");
-    intakeGrad.addColorStop(0.55, "rgba(14, 92, 118, 0.65)");
-    intakeGrad.addColorStop(1, "rgba(6, 36, 54, 0)");
-    ctx.fillStyle = intakeGrad;
-    ctx.beginPath();
-    ctx.arc(65, 360, 150, 0, Math.PI * 2);
-    ctx.fill();
-
-    // 4. Animated flowing current streaks moving downstream.
-    ctx.save();
-    for (let i = 0; i < AQUEDUCT_CHANNELS.length; i += 1) {
-      const ch = AQUEDUCT_CHANNELS[i];
-      ctx.setLineDash([28, 44]);
-      ctx.lineDashOffset = -(state.time * 78 * (ch.speed / 0.25) + ch.flowOffset * 120);
-      traceChannel(ch);
-      ctx.strokeStyle = "rgba(125, 240, 255, 0.28)";
-      ctx.lineWidth = Math.max(2, ch.width * 0.14);
-      ctx.stroke();
-
-      ctx.setLineDash([12, 58]);
-      ctx.lineDashOffset = -(state.time * 112 * (ch.speed / 0.25) + ch.flowOffset * 180 + 25);
-      traceChannel(ch);
-      ctx.strokeStyle = accent;
-      ctx.globalAlpha = 0.28;
-      ctx.lineWidth = Math.max(1.5, ch.width * 0.08);
-      ctx.stroke();
-      ctx.globalAlpha = 1;
-    }
-    ctx.restore();
-
-    // 5. Shimmering caustic packets travelling along the braided waterways.
-    for (let i = 0; i < AQUEDUCT_CHANNELS.length; i += 1) {
-      const ch = AQUEDUCT_CHANNELS[i];
-      for (let k = 0; k < 2; k += 1) {
-        const t = (state.time * ch.speed + ch.flowOffset + k * 0.5) % 1;
-        const pt = sampleBezier(ch, t);
-        const pulse = 0.5 + 0.5 * Math.sin(state.time * 3 + i + k * 2);
-        const r = Math.max(2.5, ch.width * 0.09) + pulse * 2;
-        ctx.fillStyle = `rgba(180, 248, 255, ${0.24 + pulse * 0.25})`;
-        ctx.beginPath();
-        ctx.arc(pt.x, pt.y, r, 0, Math.PI * 2);
-        ctx.fill();
+      if (flowing) {
+        ctx.save();
+        ctx.globalAlpha = 0.85;
+        ctx.strokeStyle = "#e0f7ff";
+        ctx.lineWidth = Math.max(2, ch.width * 0.12);
+        ctx.setLineDash([18, 26]);
+        ctx.lineDashOffset = -state.time * ch.speed * (0.85 + state.level.number * 0.12);
+        traceChannelPath(ch);
+        ctx.stroke();
+        ctx.restore();
       }
     }
 
-    // 6. Sculpted raised delta islands / silt bars separating braids.
-    for (let i = 0; i < DELTA_ISLANDS.length; i += 1) {
-      const isl = DELTA_ISLANDS[i];
+    ctx.restore();
+  }
+
+  function drawElementalValves() {
+    for (let i = 0; i < elementalValves.length; i += 1) {
+      const v = elementalValves[i];
       ctx.save();
-      ctx.translate(isl.x, isl.y);
-      ctx.rotate(isl.rot);
+      ctx.translate(v.x, v.y);
 
-      // Drop shadow into surrounding water.
-      ctx.fillStyle = "rgba(1, 7, 14, 0.55)";
+      // Outer glowing ring
       ctx.beginPath();
-      ctx.ellipse(3, 5, isl.rx + 4, isl.ry + 4, 0, 0, Math.PI * 2);
+      ctx.arc(0, 0, v.radius + 5, 0, Math.PI * 2);
+      ctx.fillStyle = "rgba(4, 15, 25, 0.9)";
       ctx.fill();
-
-      // Masonry/silt bar body.
-      const islGrad = ctx.createLinearGradient(0, -isl.ry, 0, isl.ry);
-      islGrad.addColorStop(0, "#122b3d");
-      islGrad.addColorStop(1, "#091824");
-      ctx.fillStyle = islGrad;
-      ctx.strokeStyle = "rgba(74, 186, 214, 0.28)";
-      ctx.lineWidth = 1.5;
-      ctx.beginPath();
-      ctx.ellipse(0, 0, isl.rx, isl.ry, 0, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.lineWidth = 2.5;
+      ctx.strokeStyle = v.open ? v.color : "rgba(148, 163, 184, 0.45)";
       ctx.stroke();
 
-      // Inner terrace contour line.
-      ctx.strokeStyle = "rgba(45, 212, 191, 0.16)";
-      ctx.lineWidth = 1;
+      // Metallic stopcock body
       ctx.beginPath();
-      ctx.ellipse(0, 0, isl.rx * 0.68, isl.ry * 0.62, 0, 0, Math.PI * 2);
+      ctx.arc(0, 0, v.radius, 0, Math.PI * 2);
+      ctx.fillStyle = "#102838";
+      ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = v.open ? "rgba(224, 247, 255, 0.65)" : "rgba(100, 116, 139, 0.5)";
       ctx.stroke();
+
+      // Rotatable cross-handle (horizontal = open, diagonal = closed)
+      ctx.save();
+      ctx.rotate(v.open ? 0 : Math.PI * 0.25);
+      ctx.strokeStyle = v.open ? v.color : "#64748b";
+      ctx.lineWidth = 4;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(-v.radius * 0.68, 0);
+      ctx.lineTo(v.radius * 0.68, 0);
+      ctx.moveTo(0, -v.radius * 0.68);
+      ctx.lineTo(0, v.radius * 0.68);
+      ctx.stroke();
+      ctx.restore();
+
+      // Center cap with element code
+      ctx.beginPath();
+      ctx.arc(0, 0, v.radius * 0.52, 0, Math.PI * 2);
+      ctx.fillStyle = "#061522";
+      ctx.fill();
+      ctx.fillStyle = v.open ? "#e6f7fc" : "#94a3b8";
+      ctx.font = "600 10px ui-monospace, Consolas, monospace";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(v.label, 0, 0.5);
 
       ctx.restore();
     }
+  }
 
-    // 7. Cross-aqueduct bridges / stone arch spans.
-    for (let i = 0; i < AQUEDUCT_BRIDGES.length; i += 1) {
-      const b = AQUEDUCT_BRIDGES[i];
+  function drawConfluentSpectroscope() {
+    const active = getActiveElements();
+    const prismX = 980;
+    const prismY = 360;
+
+    // 1. Incoming confluent light beam from the braided channels
+    if (active.length > 0) {
       ctx.save();
-      // Cast shadow onto water below.
-      ctx.fillStyle = "rgba(0, 6, 12, 0.45)";
-      ctx.fillRect(b.x + 6, 0, b.width, LOGICAL_HEIGHT);
-
-      // Bridge deck.
-      const deckGrad = ctx.createLinearGradient(b.x, 0, b.x + b.width, 0);
-      deckGrad.addColorStop(0, "#0b2030");
-      deckGrad.addColorStop(0.5, "#17384f");
-      deckGrad.addColorStop(1, "#0b2030");
-      ctx.fillStyle = deckGrad;
-      ctx.fillRect(b.x, 0, b.width, LOGICAL_HEIGHT);
-
-      // Parapet rails with faint accent lighting.
-      ctx.strokeStyle = "rgba(56, 217, 245, 0.34)";
-      ctx.lineWidth = 1.5;
+      const beamGrad = ctx.createLinearGradient(640, prismY, prismX, prismY);
+      beamGrad.addColorStop(0, "rgba(255, 255, 255, 0.0)");
+      beamGrad.addColorStop(0.5, active[0].color);
+      beamGrad.addColorStop(1, "#e6f7fc");
+      ctx.strokeStyle = beamGrad;
+      ctx.lineWidth = 6 + active.length * 1.5;
+      ctx.globalAlpha = 0.28;
       ctx.beginPath();
-      ctx.moveTo(b.x, 0);
-      ctx.lineTo(b.x, LOGICAL_HEIGHT);
-      ctx.moveTo(b.x + b.width, 0);
-      ctx.lineTo(b.x + b.width, LOGICAL_HEIGHT);
+      ctx.moveTo(680, prismY);
+      ctx.lineTo(prismX, prismY);
       ctx.stroke();
 
-      // Bridge deck expansion seams.
-      ctx.strokeStyle = "rgba(56, 217, 245, 0.12)";
-      ctx.lineWidth = 1;
-      for (let y = 36; y < LOGICAL_HEIGHT; y += 48) {
+      // Core white-hot beam
+      ctx.globalAlpha = 0.6;
+      ctx.strokeStyle = "#f0fbff";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(720, prismY);
+      ctx.lineTo(prismX, prismY);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // 2. Dispersed elemental light fan exiting the prism toward the spectrum analyzer
+    const barX = 876;
+    const barY = 594;
+    const barW = 364;
+    const barH = 34;
+
+    if (active.length > 0 && isValveOpen("east")) {
+      ctx.save();
+      for (let i = 0; i < active.length; i += 1) {
+        const el = active[i];
+        const t = (el.lines[0] - 380) / 320;
+        const targetX = barX + Math.max(0.04, Math.min(0.96, t)) * barW;
+
         ctx.beginPath();
-        ctx.moveTo(b.x + 2, y);
-        ctx.lineTo(b.x + b.width - 2, y);
+        ctx.moveTo(prismX + 18, prismY);
+        ctx.lineTo(targetX - 18, barY);
+        ctx.lineTo(targetX + 18, barY);
+        ctx.closePath();
+        ctx.fillStyle = el.color;
+        ctx.globalAlpha = 0.14;
+        ctx.fill();
+
+        ctx.beginPath();
+        ctx.moveTo(prismX + 18, prismY);
+        ctx.lineTo(targetX, barY);
+        ctx.strokeStyle = el.color;
+        ctx.globalAlpha = 0.55;
+        ctx.lineWidth = 1.75;
         ctx.stroke();
       }
       ctx.restore();
     }
 
-    // 8. Glowing sluice gauge beacons at branch junctions.
-    for (let i = 0; i < SLUICE_NODES.length; i += 1) {
-      const n = SLUICE_NODES[i];
-      const pulse = 0.5 + 0.5 * Math.sin(state.time * 2.4 + i * 1.1);
+    // 3. Confluent-channel optical prism housing around the east junction
+    ctx.save();
+    ctx.translate(prismX, prismY);
+    ctx.rotate(-Math.PI * 0.5);
+    ctx.beginPath();
+    ctx.moveTo(0, -48);
+    ctx.lineTo(42, 34);
+    ctx.lineTo(-42, 34);
+    ctx.closePath();
+    ctx.fillStyle = "rgba(56, 217, 245, 0.12)";
+    ctx.fill();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = active.length > 0 ? "rgba(186, 242, 255, 0.72)" : "rgba(148, 163, 184, 0.35)";
+    ctx.stroke();
+    ctx.restore();
 
-      ctx.save();
-      ctx.strokeStyle = accent;
-      ctx.globalAlpha = 0.25 + pulse * 0.25;
-      ctx.lineWidth = 1.5;
-      ctx.beginPath();
-      ctx.arc(n.x, n.y, 12 + pulse * 5, 0, Math.PI * 2);
-      ctx.stroke();
+    // 4. Spectrum analyzer panel with continuous rainbow + dark absorption lines
+    ctx.save();
+    ctx.fillStyle = "rgba(4, 15, 25, 0.88)";
+    ctx.strokeStyle = "rgba(56, 217, 245, 0.38)";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.roundRect(barX - 16, barY - 30, barW + 32, barH + 72, 10);
+    ctx.fill();
+    ctx.stroke();
 
-      ctx.globalAlpha = 0.9;
-      ctx.fillStyle = "#061826";
-      ctx.beginPath();
-      ctx.arc(n.x, n.y, 6, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
+    // Header label
+    ctx.fillStyle = "#8ab0bf";
+    ctx.font = "600 10px ui-monospace, Consolas, monospace";
+    ctx.textAlign = "left";
+    ctx.textBaseline = "middle";
+    ctx.fillText("CONFLUENT SPECTROSCOPE  //  380–700 nm", barX, barY - 14);
 
-      ctx.fillStyle = accent;
-      ctx.beginPath();
-      ctx.arc(n.x, n.y, 2.5, 0, Math.PI * 2);
-      ctx.fill();
+    // Continuous visible spectrum bar
+    const specGrad = ctx.createLinearGradient(barX, 0, barX + barW, 0);
+    specGrad.addColorStop(0.0, "#4c1d95");
+    specGrad.addColorStop(0.16, "#3b82f6");
+    specGrad.addColorStop(0.32, "#06b6d4");
+    specGrad.addColorStop(0.5, "#10b981");
+    specGrad.addColorStop(0.68, "#facc15");
+    specGrad.addColorStop(0.84, "#f97316");
+    specGrad.addColorStop(1.0, "#dc2626");
 
-      ctx.font = "600 10px 'Cascadia Code', Consolas, monospace";
-      ctx.fillStyle = "rgba(215, 244, 255, 0.72)";
+    ctx.fillStyle = active.length > 0 && isValveOpen("east") ? specGrad : "#0f172a";
+    ctx.fillRect(barX, barY, barW, barH);
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.25)";
+    ctx.lineWidth = 1;
+    ctx.strokeRect(barX, barY, barW, barH);
+
+    // Stamp dark absorption lines for active flowing elements
+    if (active.length > 0 && isValveOpen("east")) {
+      for (let i = 0; i < active.length; i += 1) {
+        const el = active[i];
+        for (let j = 0; j < el.lines.length; j += 1) {
+          const nm = el.lines[j];
+          const lx = barX + ((nm - 380) / 320) * barW;
+
+          // Dark absorption trough
+          ctx.fillStyle = "#020617";
+          ctx.fillRect(lx - 1.75, barY, 3.5, barH);
+
+          // Subtle colored marker tick below bar
+          ctx.fillStyle = el.color;
+          ctx.fillRect(lx - 1, barY + barH + 2, 2, 5);
+        }
+      }
+    } else {
+      ctx.fillStyle = "rgba(148, 163, 184, 0.7)";
+      ctx.font = "500 11px ui-monospace, Consolas, monospace";
       ctx.textAlign = "center";
-      ctx.fillText(n.label, n.x, n.y - 16);
-      ctx.restore();
+      ctx.fillText("NO CONFLUENT SIGNAL — OPEN H2O & OUT VALVES", barX + barW * 0.5, barY + barH * 0.5 + 1);
+    }
+
+    // Active element light-colour legend pills
+    let pillX = barX;
+    const pillY = barY + barH + 22;
+    ctx.font = "600 10px ui-monospace, Consolas, monospace";
+    ctx.textAlign = "left";
+    const allElements = [
+      ELEMENT_SPECTRA.intake,
+      ELEMENT_SPECTRA.north,
+      ELEMENT_SPECTRA.center,
+      ELEMENT_SPECTRA.south,
+    ];
+    for (let i = 0; i < allElements.length; i += 1) {
+      const el = allElements[i];
+      const isOn = active.includes(el) && isValveOpen("east");
+      ctx.fillStyle = isOn ? el.color : "rgba(100, 116, 139, 0.3)";
+      ctx.beginPath();
+      ctx.arc(pillX + 5, pillY, 4.5, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = isOn ? "#e6f7fc" : "rgba(148, 163, 184, 0.45)";
+      ctx.fillText(`${el.label} ${el.lines[0]}nm`, pillX + 14, pillY + 0.5);
+      pillX += 92;
     }
 
     ctx.restore();
@@ -696,22 +743,12 @@
     ctx.translate(state.offsetX, state.offsetY);
     ctx.scale(state.scale, state.scale);
 
-    // Phase 3 braided delta aqueduct 2D environment.
-    drawAqueductBasinTerrain();
-    drawBraidedAqueduct();
+    // Subtle futuristic playfield tint.
+    ctx.fillStyle = "rgba(6, 22, 36, 0.42)";
+    ctx.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
 
-    // Subtle futuristic overlays (stronger on title screen, gentler during play).
-    ctx.save();
-    ctx.globalAlpha = state.screen === "playing" ? 0.35 : 0.72;
-    drawOpticalRings();
-    drawSpectralWaves();
-    ctx.restore();
-
-    drawParticles();
-
-    // Flat reference grid (toggleable).
     if (state.showGrid) {
-      ctx.strokeStyle = "rgba(56, 217, 245, 0.08)";
+      ctx.strokeStyle = "rgba(56, 217, 245, 0.09)";
       ctx.lineWidth = 1;
       const step = 80;
       ctx.beginPath();
@@ -726,28 +763,26 @@
       ctx.stroke();
     }
 
-    // Pointer reticle when actively playing.
+    drawAqueductTerraces();
+    drawHolographicRings(LOGICAL_WIDTH * 0.5, LOGICAL_HEIGHT * 0.5);
+    drawBraidedAqueducts();
+    drawSpectralWaves(state.level.number);
+    drawConfluentSpectroscope();
+    drawElementalValves();
+    drawParticles();
+
+    // Pointer reticle when in playing view.
     if (state.screen === "playing") {
       const { x, y, active } = state.pointer;
-      const lvl = LEVELS[state.selectedLevel];
-      ctx.strokeStyle = active ? lvl.accent : "rgba(138, 180, 198, 0.5)";
+      ctx.strokeStyle = active ? "rgba(56, 217, 245, 0.92)" : "rgba(138, 176, 191, 0.48)";
       ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.arc(x, y, active ? 20 : 14, 0, Math.PI * 2);
-      ctx.stroke();
-
-      ctx.strokeStyle = "rgba(56, 217, 245, 0.28)";
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      ctx.moveTo(x, 0);
-      ctx.lineTo(x, LOGICAL_HEIGHT);
-      ctx.moveTo(0, y);
-      ctx.lineTo(LOGICAL_WIDTH, y);
+      ctx.arc(x, y, active ? 18 : 12, 0, Math.PI * 2);
       ctx.stroke();
     }
 
-    // Subtle logical boundary frame.
-    ctx.strokeStyle = "rgba(56, 217, 245, 0.28)";
+    // Safe logical boundary outline.
+    ctx.strokeStyle = "rgba(56, 217, 245, 0.3)";
     ctx.lineWidth = 2;
     ctx.strokeRect(1, 1, LOGICAL_WIDTH - 2, LOGICAL_HEIGHT - 2);
 
@@ -777,7 +812,6 @@
   }
 
   bindEvents();
-  selectLevel(1);
   setScreen("title");
   resizeCanvas();
   requestAnimationFrame(frame);
