@@ -1202,6 +1202,65 @@
     ctx.restore();
   }
 
+  function drawComplexCanalMap() {
+    ctx.save();
+    // Interconnected bypass canals linking the multi-path junctions
+    const links = [
+      { from: [260, 360], to: [410, 190], color: "#38d9f5", active: isValveOpen("intake") && isValveOpen("north") },
+      { from: [410, 190], to: [560, 360], color: "#2dd4bf", active: isValveOpen("intake") && isValveOpen("north") && isValveOpen("center") },
+      { from: [560, 360], to: [785, 520], color: "#facc15", active: isValveOpen("intake") && isValveOpen("center") && isValveOpen("south") },
+      { from: [260, 360], to: [410, 530], color: "#a78bfa", active: isValveOpen("intake") && isValveOpen("south") },
+    ];
+
+    ctx.lineCap = "round";
+    for (let i = 0; i < links.length; i += 1) {
+      const l = links[i];
+      ctx.beginPath();
+      ctx.moveTo(l.from[0], l.from[1]);
+      ctx.lineTo(l.to[0], l.to[1]);
+      ctx.strokeStyle = "#163042";
+      ctx.lineWidth = 14;
+      ctx.stroke();
+
+      ctx.strokeStyle = l.color;
+      ctx.globalAlpha = l.active ? 0.5 : 0.12;
+      ctx.lineWidth = 6;
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+    }
+
+    // Multiple auxiliary spectroscope units across Level 4
+    const units = [
+      { x: 410, y: 190, label: "UNIT-A", color: "#2dd4bf", active: isValveOpen("intake") && isValveOpen("north") },
+      { x: 785, y: 360, label: "UNIT-B", color: "#facc15", active: isValveOpen("intake") && isValveOpen("center") },
+      { x: 410, y: 530, label: "UNIT-C", color: "#a78bfa", active: isValveOpen("intake") && isValveOpen("south") },
+    ];
+
+    for (let i = 0; i < units.length; i += 1) {
+      const u = units[i];
+      ctx.save();
+      ctx.translate(u.x, u.y);
+      ctx.beginPath();
+      ctx.moveTo(0, -18);
+      ctx.lineTo(16, 12);
+      ctx.lineTo(-16, 12);
+      ctx.closePath();
+      ctx.fillStyle = u.active ? "rgba(16, 48, 66, 0.9)" : "rgba(15, 23, 42, 0.72)";
+      ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = u.active ? u.color : "rgba(148, 163, 184, 0.35)";
+      ctx.stroke();
+
+      ctx.fillStyle = u.active ? u.color : "#94a3b8";
+      ctx.font = "700 8.5px ui-monospace, Consolas, monospace";
+      ctx.textAlign = "center";
+      ctx.fillText(u.label, 0, -24);
+      ctx.restore();
+    }
+
+    ctx.restore();
+  }
+
   function drawObstacles() {
     ctx.save();
 
@@ -1427,6 +1486,9 @@
     drawBraidedAqueducts();
     if (state.level.number >= 3) {
       drawComplexBraids();
+    }
+    if (state.level.number === 4) {
+      drawComplexCanalMap();
     }
     if (state.level.number >= 2) {
       drawObstacles();
