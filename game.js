@@ -295,7 +295,9 @@
     resultTitle.textContent = isWin
       ? state.level.number === 2
         ? "Level 2 Complete — Level 3 Unlocked!"
-        : `Level ${state.level.number} Complete — Exit Unlocked!`
+        : state.level.number === 3
+          ? "Level 3 Complete — Level 4 Unlocked!"
+          : `Level ${state.level.number} Complete — Exit Unlocked!`
       : `Level ${state.level.number} Failed`;
     resultSummary.textContent = isWin
       ? `All elemental targets activated! Score: ${state.score} · Moves remaining: ${state.movesLeft} · Time left: ${Math.ceil(state.timeLeft)}s.`
