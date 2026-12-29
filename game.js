@@ -1200,6 +1200,68 @@
     ctx.restore();
   }
 
+  function drawObstacles() {
+    ctx.save();
+
+    // Moving water obstacles (drifting sediment/debris buoys)
+    const obsCount = state.level.number >= 3 ? 3 : 2;
+    for (let i = 0; i < obsCount; i += 1) {
+      const t = (state.time * (0.22 + i * 0.05) + i * 0.37) % 1;
+      const ox = 320 + t * 560;
+      const oy =
+        i === 0
+          ? 200 + Math.sin(state.time * 2.1) * 28
+          : i === 1
+            ? 360 + Math.cos(state.time * 1.9) * 34
+            : 520 + Math.sin(state.time * 2.4 + 1) * 26;
+      const pulse = 0.5 + 0.5 * Math.sin(state.time * 6 + i);
+
+      // Warning halo
+      ctx.beginPath();
+      ctx.arc(ox, oy, 20 + pulse * 6, 0, Math.PI * 2);
+      ctx.strokeStyle = `rgba(251, 146, 60, ${0.25 + pulse * 0.35})`;
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      // Debris core
+      ctx.beginPath();
+      ctx.arc(ox, oy, 11, 0, Math.PI * 2);
+      ctx.fillStyle = "#451a03";
+      ctx.fill();
+      ctx.strokeStyle = "#fb923c";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      ctx.fillStyle = "#fed7aa";
+      ctx.font = "700 10px ui-monospace, Consolas, monospace";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText("!", ox, oy + 0.5);
+    }
+
+    // Silted flood gate lock warning on Levels 3+
+    if (state.level.number >= 3) {
+      const gx = 415;
+      const gy = 468;
+      const warn = 0.5 + 0.5 * Math.sin(state.time * 5);
+
+      ctx.fillStyle = "rgba(120, 53, 15, 0.78)";
+      ctx.strokeStyle = `rgba(251, 191, 36, ${0.55 + warn * 0.45})`;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(gx, gy, 16, 64, 4);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = "#fde68a";
+      ctx.font = "700 9px ui-monospace, Consolas, monospace";
+      ctx.textAlign = "center";
+      ctx.fillText("SILT GATE", gx + 8, gy - 10);
+    }
+
+    ctx.restore();
+  }
+
   function drawComplexBraids() {
     const extraBraids = [
       { from: [260, 360], cp1: [420, 120], cp2: [680, 110], to: [980, 360], color: "#2dd4bf", active: isValveOpen("intake") && isValveOpen("north") },
@@ -1363,6 +1425,9 @@
     drawBraidedAqueducts();
     if (state.level.number >= 3) {
       drawComplexBraids();
+    }
+    if (state.level.number >= 2) {
+      drawObstacles();
     }
     drawSpectralWaves(state.level.number);
     drawConfluentSpectroscope();
