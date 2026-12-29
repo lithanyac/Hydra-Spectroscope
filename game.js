@@ -6,6 +6,7 @@
   const ctx = canvas.getContext("2d");
 
   const hudScore = document.getElementById("hud-score");
+  const hudMoves = document.getElementById("hud-moves");
   const hudFps = document.getElementById("hud-fps");
   const hudWavelength = document.getElementById("hud-wavelength");
   const viewportInfo = document.getElementById("viewport-info");
@@ -198,16 +199,39 @@
     state.feedbackTimer = 2.1;
   }
 
+  // Move budgets per level (refunds apply only on exact matches).
+  const LEVEL_MOVE_BUDGETS = {
+    1: 8,
+    2: 7,
+    3: 6,
+    4: 6,
+  };
+  const EXACT_MATCH_REFUND = 2;
+
+  function updateMovesHud() {
+    if (hudMoves) {
+      hudMoves.textContent = String(state.movesLeft);
+      hudMoves.style.color = state.movesLeft <= 2 ? "#fbbf24" : "";
+    }
+  }
+
+  function resetMoveBudget() {
+    state.movesLeft = LEVEL_MOVE_BUDGETS[state.level.number] || 8;
+    updateMovesHud();
+  }
+
   function checkExactMatch(toggledValve) {
     const status = getLockMatchStatus();
     if (status.exactMatch && !state.matchAwarded) {
       state.matchAwarded = true;
       state.score += 100 * state.level.number;
       state.matchFlash = 2.4;
+      state.movesLeft += EXACT_MATCH_REFUND;
+      updateMovesHud();
       if (hudScore) {
         hudScore.textContent = String(state.score);
       }
-      const msg = `CORRECT MATCH  +${100 * state.level.number} PTS`;
+      const msg = `CORRECT MATCH  +${100 * state.level.number} PTS  (+${EXACT_MATCH_REFUND} MOVES)`;
       overlayHint.textContent = `${msg} — ${status.recipe.label} lock engaged`;
       showFeedback(msg, "correct");
       playFeedbackTone("correct");
@@ -254,6 +278,7 @@
     showGrid: true,
     time: 0,
     score: 0,
+    movesLeft: 8,
     matchAwarded: false,
     matchFlash: 0,
     feedbackText: "",
@@ -278,9 +303,10 @@
 
     if (nextScreen === "playing") {
       state.matchAwarded = false;
+      resetMoveBudget();
       const recipe = LEVEL_LOCKS[state.level.number] || LEVEL_LOCKS[1];
       hudWavelength.textContent = state.level.wavelength;
-      overlayHint.textContent = `Level ${state.level.number} Target Lock: ${recipe.label} — toggle valves to align absorption lines`;
+      overlayHint.textContent = `Level ${state.level.number} Target Lock: ${recipe.label} — ${state.movesLeft} moves available`;
       checkExactMatch();
     }
   }
@@ -378,9 +404,18 @@
         const dx = pos.x - v.x;
         const dy = pos.y - v.y;
         if (dx * dx + dy * dy <= (v.radius + 8) * (v.radius + 8)) {
+          if (state.movesLeft <= 0) {
+            const msg = "OUT OF MOVES — CLICK RESET VIEW";
+            overlayHint.textContent = msg;
+            showFeedback(msg, "incorrect");
+            playFeedbackTone("incorrect");
+            return;
+          }
+          state.movesLeft -= 1;
+          updateMovesHud();
           v.open = !v.open;
           hudWavelength.textContent = v.wavelength;
-          overlayHint.textContent = `${v.element} valve (${v.label}) ${v.open ? "OPEN" : "CLOSED"} — ${v.wavelength}`;
+          overlayHint.textContent = `${v.element} valve (${v.label}) ${v.open ? "OPEN" : "CLOSED"} — ${state.movesLeft} moves left`;
           checkExactMatch(v);
           return;
         }
@@ -401,6 +436,8 @@
       state.pointer.x = LOGICAL_WIDTH / 2;
       state.pointer.y = LOGICAL_HEIGHT / 2;
       state.pointer.active = false;
+      state.matchAwarded = false;
+      resetMoveBudget();
       hudWavelength.textContent = state.level.wavelength;
       resizeCanvas();
     });
