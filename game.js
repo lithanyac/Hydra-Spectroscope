@@ -180,8 +180,13 @@
     const extras = activeIds.filter((id) => !recipe.required.includes(id));
     const prismAligned =
       state.level.number < 3 || (state.prismAngle % 360 === 0);
+    const bandAligned =
+      state.level.number < 5 || state.bandIndex === 0;
     const exactMatch =
-      matched.length === recipe.required.length && extras.length === 0 && prismAligned;
+      matched.length === recipe.required.length &&
+      extras.length === 0 &&
+      prismAligned &&
+      bandAligned;
     return {
       recipe,
       activeIds,
@@ -1297,11 +1302,28 @@
     ctx.setLineDash([]);
     ctx.globalAlpha = 1;
 
-    // Final level header badge
+    // Final level header badge + live interconnected checklist
+    const locksOk =
+      isValveOpen("intake") &&
+      isValveOpen("north") &&
+      isValveOpen("center") &&
+      isValveOpen("south") &&
+      isValveOpen("east");
+    const prismOk = state.prismAngle % 360 === 0;
+    const bandOk = state.bandIndex === 0;
+
     ctx.fillStyle = "#facc15";
     ctx.font = "700 10.5px ui-monospace, Consolas, monospace";
     ctx.textAlign = "left";
     ctx.fillText("LEVEL 5 // FINAL RESONANCE ARRAY", 40, 56);
+
+    ctx.font = "600 9.5px ui-monospace, Consolas, monospace";
+    ctx.fillStyle = locksOk ? "#2dd4bf" : "#94a3b8";
+    ctx.fillText(`${locksOk ? "✓" : "○"} ALL LOCKS`, 40, 74);
+    ctx.fillStyle = prismOk ? "#2dd4bf" : "#fbbf24";
+    ctx.fillText(`${prismOk ? "✓" : "○"} PRISM 0°`, 128, 74);
+    ctx.fillStyle = bandOk ? "#2dd4bf" : "#fbbf24";
+    ctx.fillText(`${bandOk ? "✓" : "○"} BAND A`, 214, 74);
     ctx.restore();
   }
 
