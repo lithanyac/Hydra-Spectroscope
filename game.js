@@ -141,7 +141,7 @@
   // Target elemental lock recipes per level (must match EXACTLY to unlock).
   const LEVEL_LOCKS = {
     1: { required: ["intake", "north", "center"], label: "Hydro + Ion + Thermal (3 Basic Locks)" },
-    2: { required: ["intake", "center"], label: "Hydro + Thermal" },
+    2: { required: ["intake", "north", "center"], label: "Dual Targets: Lane A (ION) + Lane B (THM)" },
     3: { required: ["intake", "north", "south"], label: "Hydro + Ion + Plasma" },
     4: { required: ["intake", "north", "center", "south"], label: "Full Spectrum" },
   };
@@ -863,6 +863,11 @@
     ctx.stroke();
     ctx.restore();
 
+    // Level 2 Phase 10: Split-lane dual spectroscope devices & dual targets
+    if (state.level.number === 2) {
+      drawSplitLaneSpectroscopes();
+    }
+
     // 4. Spectrum analyzer panel with continuous rainbow + dark absorption lines
     ctx.save();
     ctx.fillStyle = "rgba(4, 15, 25, 0.88)";
@@ -1082,6 +1087,69 @@
       ctx.fillStyle = isOn ? "#e6f7fc" : "rgba(148, 163, 184, 0.45)";
       ctx.fillText(`${el.label} ${el.lines[0]}nm`, pillX + 14, pillY + 0.5);
       pillX += 92;
+    }
+
+    ctx.restore();
+  }
+
+  function drawSplitLaneSpectroscopes() {
+    const laneAOn = isValveOpen("intake") && isValveOpen("north");
+    const laneBOn = isValveOpen("intake") && isValveOpen("center");
+
+    ctx.save();
+    // Subtle center divider splitting Lane A (upper) and Lane B (lower)
+    ctx.setLineDash([8, 10]);
+    ctx.strokeStyle = "rgba(56, 217, 245, 0.24)";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(290, 290);
+    ctx.lineTo(920, 290);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    const lanes = [
+      { x: 785, y: 175, label: "LANE A // SPEC-01", target: "TARGET: ION 532nm", color: "#2dd4bf", active: laneAOn },
+      { x: 785, y: 495, label: "LANE B // SPEC-02", target: "TARGET: THM 589nm", color: "#facc15", active: laneBOn },
+    ];
+
+    for (let i = 0; i < lanes.length; i += 1) {
+      const ln = lanes[i];
+
+      // Mini spectroscope prism device
+      ctx.save();
+      ctx.translate(ln.x, ln.y);
+      ctx.beginPath();
+      ctx.moveTo(0, -24);
+      ctx.lineTo(22, 16);
+      ctx.lineTo(-22, 16);
+      ctx.closePath();
+      ctx.fillStyle = ln.active ? "rgba(16, 48, 66, 0.85)" : "rgba(15, 23, 42, 0.7)";
+      ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = ln.active ? ln.color : "rgba(148, 163, 184, 0.35)";
+      ctx.stroke();
+      ctx.restore();
+
+      // Target readout pill beside each mini-spectroscope
+      const px = ln.x + 34;
+      const py = ln.y - 22;
+      ctx.fillStyle = ln.active ? "rgba(6, 78, 59, 0.85)" : "rgba(4, 15, 25, 0.85)";
+      ctx.strokeStyle = ln.active ? ln.color : "rgba(148, 163, 184, 0.32)";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.roundRect(px, py, 168, 44, 8);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.textAlign = "left";
+      ctx.textBaseline = "middle";
+      ctx.fillStyle = ln.active ? ln.color : "#8ab0bf";
+      ctx.font = "700 9.5px ui-monospace, Consolas, monospace";
+      ctx.fillText(ln.label, px + 10, py + 14);
+
+      ctx.fillStyle = ln.active ? "#e6f7fc" : "rgba(148, 163, 184, 0.72)";
+      ctx.font = "600 10px ui-monospace, Consolas, monospace";
+      ctx.fillText(ln.active ? `${ln.target}  ✓` : ln.target, px + 10, py + 30);
     }
 
     ctx.restore();
