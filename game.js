@@ -281,15 +281,39 @@
     const isWin = outcome === "win";
     const hasNext = state.level.number < 4;
     state.levelOutcome = outcome;
+
+    if (isWin && state.level.number >= state.unlockedLevel && state.level.number < 4) {
+      state.unlockedLevel = state.level.number + 1;
+      updateLevelCardLocks();
+    }
+
     panelResult.hidden = false;
     resultTitle.textContent = isWin
-      ? `Level ${state.level.number} Complete — Exit Unlocked!`
+      ? state.level.number === 2
+        ? "Level 2 Complete — Level 3 Unlocked!"
+        : `Level ${state.level.number} Complete — Exit Unlocked!`
       : `Level ${state.level.number} Failed`;
     resultSummary.textContent = isWin
-      ? `All elemental locks matched! Score: ${state.score} · Moves remaining: ${state.movesLeft}.`
-      : `You ran out of moves before aligning all elemental locks. Try again!`;
+      ? `All elemental targets activated! Score: ${state.score} · Moves remaining: ${state.movesLeft} · Time left: ${Math.ceil(state.timeLeft)}s.`
+      : state.timeLeft <= 0
+        ? `Time expired before matching all elemental targets. Try again!`
+        : `You ran out of moves before aligning all elemental locks. Try again!`;
     btnNextLevel.hidden = !isWin;
     btnNextLevel.textContent = hasNext ? `Next Level (${state.level.number + 1})` : "Play Level 1";
+  }
+
+  function updateLevelCardLocks() {
+    levelCards.forEach((card) => {
+      const num = Number(card.dataset.level) || 1;
+      const locked = num > state.unlockedLevel;
+      card.disabled = locked;
+      card.style.opacity = locked ? "0.45" : "1";
+      card.style.cursor = locked ? "not-allowed" : "pointer";
+      const badge = card.querySelector(".level-badge");
+      if (badge) {
+        badge.textContent = locked ? `Level ${num} · Locked` : `Level ${num}`;
+      }
+    });
   }
 
   function startLevelByNumber(num) {
@@ -351,6 +375,7 @@
     showGrid: true,
     time: 0,
     score: 0,
+    unlockedLevel: 2,
     movesLeft: 8,
     timeTotal: 60,
     timeLeft: 60,
@@ -1315,6 +1340,7 @@
   }
 
   bindEvents();
+  updateLevelCardLocks();
   setScreen("title");
   resizeCanvas();
   requestAnimationFrame(frame);
