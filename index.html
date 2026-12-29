@@ -119,6 +119,26 @@
         </div>
       </section>
 
+      <!-- Level Complete / Game Over Overlay -->
+      <section class="screen-overlay modal-overlay" id="panel-result" hidden aria-label="Level result">
+        <div class="modal-card">
+          <div class="modal-header">
+            <h3 class="modal-title" id="result-title">Exit Unlocked!</h3>
+          </div>
+          <p class="hero-subtitle" id="result-summary" style="margin: 0 0 1.25rem; text-align: left;">
+            All elemental locks aligned. The delta exit is open.
+          </p>
+          <div class="title-actions" style="grid-template-columns: repeat(2, minmax(0, 1fr));">
+            <button type="button" class="btn btn-neon btn-lg" id="btn-next-level">
+              Next Level
+            </button>
+            <button type="button" class="btn btn-ghost btn-lg" id="btn-retry-level">
+              Retry Level
+            </button>
+          </div>
+        </div>
+      </section>
+
       <div class="canvas-overlay" id="canvas-overlay" hidden>
         <p class="overlay-hint" id="overlay-hint">
           Canvas ready — move pointer or tap to test coordinates

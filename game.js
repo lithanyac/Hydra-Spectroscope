@@ -16,6 +16,9 @@
   const titleScreen = document.getElementById("title-screen");
   const panelInstructions = document.getElementById("panel-instructions");
   const panelLevels = document.getElementById("panel-levels");
+  const panelResult = document.getElementById("panel-result");
+  const resultTitle = document.getElementById("result-title");
+  const resultSummary = document.getElementById("result-summary");
   const selectedLevelLabel = document.getElementById("selected-level-label");
 
   const btnStart = document.getElementById("btn-start");
@@ -23,6 +26,8 @@
   const btnInstructions = document.getElementById("btn-instructions");
   const btnCloseInstructions = document.getElementById("btn-close-instructions");
   const btnCloseLevels = document.getElementById("btn-close-levels");
+  const btnNextLevel = document.getElementById("btn-next-level");
+  const btnRetryLevel = document.getElementById("btn-retry-level");
   const btnMenu = document.getElementById("btn-menu");
   const btnToggleGrid = document.getElementById("btn-toggle-grid");
   const btnReset = document.getElementById("btn-reset");
@@ -232,18 +237,68 @@
         hudScore.textContent = String(state.score);
       }
       const msg = `CORRECT MATCH  +${100 * state.level.number} PTS  (+${EXACT_MATCH_REFUND} MOVES)`;
-      overlayHint.textContent = `${msg} — ${status.recipe.label} lock engaged`;
+      overlayHint.textContent = `${msg} — EXIT UNLOCKED`;
       showFeedback(msg, "correct");
       playFeedbackTone("correct");
+      showResultPanel("win");
     } else if (!status.exactMatch) {
       state.matchAwarded = false;
-      if (toggledValve && status.extras.includes(toggledValve.id) && toggledValve.open) {
+      if (state.movesLeft <= 0 && state.screen === "playing") {
+        const msg = "OUT OF MOVES — LEVEL FAILED";
+        overlayHint.textContent = msg;
+        showFeedback(msg, "incorrect");
+        playFeedbackTone("incorrect");
+        showResultPanel("lose");
+      } else if (toggledValve && status.extras.includes(toggledValve.id) && toggledValve.open) {
         const msg = `INCORRECT BAND — CLOSE ${toggledValve.label}`;
         overlayHint.textContent = msg;
         showFeedback(msg, "incorrect");
         playFeedbackTone("incorrect");
       }
     }
+  }
+
+  function showResultPanel(outcome) {
+    if (!panelResult) return;
+    const isWin = outcome === "win";
+    const hasNext = state.level.number < 4;
+    state.levelOutcome = outcome;
+    panelResult.hidden = false;
+    resultTitle.textContent = isWin
+      ? `Level ${state.level.number} Complete — Exit Unlocked!`
+      : `Level ${state.level.number} Failed`;
+    resultSummary.textContent = isWin
+      ? `All elemental locks matched! Score: ${state.score} · Moves remaining: ${state.movesLeft}.`
+      : `You ran out of moves before aligning all elemental locks. Try again!`;
+    btnNextLevel.hidden = !isWin;
+    btnNextLevel.textContent = hasNext ? `Next Level (${state.level.number + 1})` : "Play Level 1";
+  }
+
+  function startLevelByNumber(num) {
+    const card = levelCards.find((c) => Number(c.dataset.level) === num) || levelCards[0];
+    if (card) {
+      levelCards.forEach((c) => c.classList.remove("is-selected"));
+      card.classList.add("is-selected");
+      state.level = {
+        number: Number(card.dataset.level) || 1,
+        name: card.dataset.name || "Surface Refraction",
+        wavelength: card.dataset.wavelength || "486 nm",
+      };
+      selectedLevelLabel.textContent = `Level ${state.level.number} — ${state.level.name}`;
+    }
+    // Reset valve states cleanly for the new level so the player solves fresh.
+    elementalValves.forEach((v) => {
+      if (v.id === "intake" || v.id === "east") {
+        v.open = true;
+      } else if (v.id === "north") {
+        v.open = true;
+      } else {
+        v.open = false;
+      }
+    });
+    if (panelResult) panelResult.hidden = true;
+    state.levelOutcome = null;
+    setScreen("playing");
   }
 
   function getActiveElements() {
@@ -298,6 +353,9 @@
     titleScreen.hidden = nextScreen !== "title";
     panelInstructions.hidden = nextScreen !== "instructions";
     panelLevels.hidden = nextScreen !== "levels";
+    if (panelResult && nextScreen !== "playing") {
+      panelResult.hidden = true;
+    }
     canvasOverlay.hidden = nextScreen !== "playing";
     btnMenu.hidden = nextScreen !== "playing";
 
@@ -360,6 +418,13 @@
     btnCloseInstructions.addEventListener("click", () => setScreen("title"));
     btnCloseLevels.addEventListener("click", () => setScreen("title"));
     btnMenu.addEventListener("click", () => setScreen("title"));
+    btnNextLevel.addEventListener("click", () => {
+      const nextNum = state.level.number < 4 ? state.level.number + 1 : 1;
+      startLevelByNumber(nextNum);
+    });
+    btnRetryLevel.addEventListener("click", () => {
+      startLevelByNumber(state.level.number);
+    });
 
     levelCards.forEach((card) => {
       card.addEventListener("click", () => {
